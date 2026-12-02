@@ -3,9 +3,9 @@
 	"type": "module",
 	"version": "0.0.1",
 	"private": true,
-	"packageManager": "pnpm@11.21.0+sha512.521705bce689924eac72f5a3587122f362689ef6571e55ba80076fd637c11132ecffada26fad4ea79c485bfddbfd3d5a2a5b05805a77e893de71ec8a6cca3bb1",
+	"packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a",
 	"engines": {
-		"node": ">=24"
+		"node": ">=26"
 	},
 	"scripts": {
 		"dev": "astro dev",
@@ -19,11 +19,11 @@
 		"astro": "astro"
 	},
 	"dependencies": {
-		"@astrojs/starlight": "^0.41.7",
-		"astro": "^7.2.1",
-		"sharp": "^0.35.3"
+		"@astrojs/starlight": "^0.43.2",
+		"astro": "^7.4.14",
+		"sharp": "^0.35.6"
 	},
 	"devDependencies": {
-		"starlight-links-validator": "^0.25.3"
+		"starlight-links-validator": "^0.27.1"
 	}
 }
