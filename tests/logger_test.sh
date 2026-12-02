@@ -137,3 +137,49 @@ function test_log_debug_redacted_sanitizes_output() {
 	assert_contains "calling with ********" "$(cat "$log_dir/updater.log")"
 	rm -rf "$log_dir"
 }
+
+# Several configs on one schedule start together, so they all find the log
+# over the limit. Only one may rotate it: a second move would replace the
+# rotated history with the one-line file the first one left behind.
+function test_concurrent_rotation_keeps_the_old_log() {
+	local log_dir i
+	log_dir=$(mktemp -d)
+	head -c $((1024 * 1024 + 16)) /dev/zero | tr '\0' 'x' >"$log_dir/updater.log"
+	# A slow mv holds the window open: every process has already read the
+	# size by the time the first one moves the file.
+	mkdir "$log_dir/bin"
+	printf '#!/bin/sh\nsleep 0.3\nexec /bin/mv "$@"\n' >"$log_dir/bin/mv"
+	chmod +x "$log_dir/bin/mv"
+	for i in 1 2 3 4 5; do
+		(
+			# Later processes start while the first is still rotating
+			sleep "0.$i"
+			PATH="$log_dir/bin:$PATH" logger_init "$log_dir/updater.log"
+		) &
+	done
+	wait
+	assert_greater_than 1048576 "$(wc -c <"$log_dir/updater.log.old")"
+	# Whoever took the new file by mistake put it back
+	assert_contains "Log rotated" "$(cat "$log_dir/updater.log")"
+	assert_same "bin updater.log updater.log.old" "$(cd "$log_dir" && echo *)"
+	rm -rf "$log_dir"
+}
+
+# While another run rotates the log, its path is missing for an instant.
+function test_log_line_survives_while_the_file_is_being_rotated() {
+	local log_dir
+	log_dir=$(mktemp -d)
+	logger_init "$log_dir/updater.log"
+	mv "$log_dir/updater.log" "$log_dir/updater.log.claimed"
+	log_info "written mid-rotation" 2>/dev/null
+	assert_contains "written mid-rotation" "$(cat "$log_dir/updater.log" 2>/dev/null)"
+	rm -rf "$log_dir"
+}
+
+function test_unwritable_log_is_not_an_error_on_the_console() {
+	local out
+	LOG_FILE="/nonexistent/dir/updater.log"
+	out=$(log_info "hello" 2>&1)
+	assert_successful_code
+	assert_empty "$out"
+}

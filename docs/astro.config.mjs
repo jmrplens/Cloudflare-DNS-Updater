@@ -15,6 +15,7 @@ import {
 	softwareId,
 	sourceCodeId,
 } from './src/site-meta.mjs';
+import { metaCsp } from './src/meta-csp.mjs';
 
 // Single-sourced project version (the repo-root VERSION file also drives releases)
 const version = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim();
@@ -427,5 +428,7 @@ export default defineConfig({
 				},
 			],
 		}),
+		// Last: it hashes the inline scripts the others wrote.
+		metaCsp(),
 	],
 });

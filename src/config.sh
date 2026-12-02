@@ -47,6 +47,29 @@ _yaml_get() {
 	clean_value "$(printf '%s\n' "$block" | sed -n "s/^[[:space:]]*$key:[[:space:]]*//p" | head -n1)"
 }
 
+# The lines nested under "name:", up to the next line that is not indented
+# deeper than it. Comments and blank lines neither end the block nor appear
+# in it, so how many there are makes no difference.
+_yaml_block() {
+	awk -v name="$2" '
+		{ sub(/\r$/, "") }
+		/^[ \t]*(#|$)/ { next }
+		{
+			match($0, /^[ \t]*/)
+			indent = RLENGTH
+		}
+		inside && indent <= base { exit }
+		inside { print; next }
+		{
+			key = substr($0, indent + 1)
+			sub(/[ \t]*(#.*)?$/, "", key)
+			if (key == name ":") {
+				inside = 1
+				base = indent
+			}
+		}' "$1"
+}
+
 # Parse YAML config file
 parse_config() {
 	local yaml_file="$1"
@@ -82,12 +105,12 @@ parse_config() {
 
 	# Parse Notifications
 	local tg_block discord_block
-	tg_block=$(grep -A 5 "telegram:" "$yaml_file")
+	tg_block=$(_yaml_block "$yaml_file" "telegram")
 	TG_ENABLED=$(_yaml_get "$tg_block" "enabled")
 	TG_BOT_TOKEN=$(_yaml_get "$tg_block" "bot_token")
 	TG_CHAT_ID=$(_yaml_get "$tg_block" "chat_id")
 
-	discord_block=$(grep -A 5 "discord:" "$yaml_file")
+	discord_block=$(_yaml_block "$yaml_file" "discord")
 	DISCORD_ENABLED=$(_yaml_get "$discord_block" "enabled")
 	DISCORD_WEBHOOK=$(_yaml_get "$discord_block" "webhook_url")
 

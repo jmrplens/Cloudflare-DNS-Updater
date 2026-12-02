@@ -28,7 +28,7 @@ El lanzador del código fuente (`cloudflare-dns-updater.sh`) usa siempre el `clo
 
 ## Concurrencia
 
-Solo se ejecuta una instancia a la vez: el programa toma un lock exclusivo (`flock` cuando está disponible, con PID-file como alternativa) sobre `/tmp/cloudflare-dns-updater.lock`. Una segunda invocación termina inmediatamente con un mensaje — lo que hace seguros los cron agresivos.
+Solo se ejecuta una instancia a la vez por fichero de configuración: el programa toma un lock exclusivo (`flock` cuando está disponible, con PID-file como alternativa) sobre `/tmp/cloudflare-dns-updater-CLAVE.lock`, donde `CLAVE` se obtiene de la ruta absoluta de la configuración. Configuraciones distintas pueden ejecutarse a la vez. Una segunda invocación termina inmediatamente con un mensaje — lo que hace seguros los cron agresivos.
 
 ## Logs
 

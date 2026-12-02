@@ -4,15 +4,19 @@
  * stay full-width, so hide the sidebar pane and reclaim the content offset on
  * pages that render a hero. [data-has-hero] is the most specific hook
  * Starlight exposes (there is no template attribute); in this site heroes
- * only appear on the splash landing pages. Unlayered rules override
- * Starlight's @layer starlight.core styles; 50em matches the breakpoint of
- * the [data-has-sidebar] rule being reclaimed (Page.astro).
+ * only appear on the splash landing pages. The offset is set by Starlight's
+ * own [data-has-sidebar] rule (Page.astro), which a bare [data-has-hero] only
+ * ties with and loses to by order, so the selector names both attributes.
+ * 50em matches that rule's breakpoint. The zero needs its unit: the header
+ * uses the value inside calc(), where a bare 0 is invalid.
  */
 @media (min-width: 50em) {
 	[data-has-hero] .sidebar-pane {
 		display: none;
 	}
-	[data-has-hero] {
-		--sl-content-inline-start: 0;
+	:root[data-has-hero][data-has-sidebar] {
+		--sl-content-inline-start: 0rem;
+		/* The width Starlight gives a page without a sidebar */
+		--sl-content-width: 67.5rem;
 	}
 }

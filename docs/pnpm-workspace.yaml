@@ -6,6 +6,6 @@ allowBuilds:
 # Install newly published releases immediately (no supply-chain delay)
 minimumReleaseAge: 0
 
-# Keep Node type definitions aligned with the runtime floor (engines >=24)
+# Keep Node type definitions aligned with the runtime floor (engines >=26)
 overrides:
-  "@types/node": ^24.0.0
+  "@types/node": ^26.0.0

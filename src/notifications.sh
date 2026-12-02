@@ -4,12 +4,20 @@
 url_encode() {
 	local raw="$1"
 	local out=""
-	local i c
+	local i c code
+	# One byte at a time: in a UTF-8 locale a character can be several bytes,
+	# and printf would give its code point instead.
+	local LC_ALL=C
 	for ((i = 0; i < ${#raw}; i++)); do
 		c="${raw:i:1}"
 		case "$c" in
 		[a-zA-Z0-9.~_-]) out+="$c" ;;
-		*) out+=$(printf '%%%02X' "'$c") ;;
+		*)
+			# Some bash versions report bytes above 127 as negative
+			printf -v code '%d' "'$c"
+			printf -v code '%%%02X' "$((code & 255))"
+			out+="$code"
+			;;
 		esac
 	done
 	printf '%s\n' "$out"
