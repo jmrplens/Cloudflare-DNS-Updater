@@ -287,11 +287,32 @@ function test_recorded_digests_cover_every_fetched_asset() {
 # names. These read every script in tools/, so a leftover fails here too.
 
 function test_every_curl_in_tools_fails_on_http_errors() {
-	local silent
-	silent=$(grep -hE '(^|[[:space:](])curl[[:space:]]+-' "$PROJECT_ROOT"/tools/*.sh |
-		grep -v '^[[:space:]]*#' |
-		grep -vE '[[:space:]](-[[:alpha:]]*f[[:alpha:]]*|--fail)([[:space:]]|$)' || true)
-	assert_empty "$silent"
+	assert_empty "$(cat "$PROJECT_ROOT"/tools/*.sh | _curls_without_fail)"
+}
+
+# The curl commands on stdin that carry no -f or --fail. Comments are dropped
+# first, so neither a commented-out curl nor a "-f" in a comment counts.
+function _curls_without_fail() {
+	sed -E 's/(^|[[:space:]])#.*$//' |
+		grep -E '(^|[[:space:](])curl[[:space:]]' |
+		grep -vE '[[:space:]](-[[:alpha:]]*f[[:alpha:]]*|--fail)([[:space:]]|$)' || true
+}
+
+function test_curl_guard_catches_every_spelling() {
+	# shellcheck disable=SC2016 # literal source text
+	assert_not_empty "$(echo 'curl -s "$url" -o "$dest"' | _curls_without_fail)"
+	# shellcheck disable=SC2016 # literal source text
+	assert_not_empty "$(echo 'curl "$url" -o "$dest"' | _curls_without_fail)"
+	# shellcheck disable=SC2016 # literal source text
+	assert_not_empty "$(echo 'curl -s "$url" # add -f later' | _curls_without_fail)"
+	# shellcheck disable=SC2016 # literal source text
+	assert_empty "$(echo 'curl "$url" -fsSL -o "$dest"' | _curls_without_fail)"
+	assert_empty "$(echo '# curl is taken from the host' | _curls_without_fail)"
+}
+
+function test_build_starts_from_an_empty_work_dir() {
+	# shellcheck disable=SC2016 # asserting on literal source text
+	assert_contains 'rm -rf "$work_dir"' "$(cat "$BUILDER")"
 }
 
 function test_no_tool_downloads_from_latest() {

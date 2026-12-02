@@ -30,7 +30,7 @@ To fully work on this project, you will need the following tools:
 *   **shfmt**: For code formatting.
 *   **yamllint**: For validating `config.yaml` and GitHub workflows.
 *   **actionlint**: For validating GitHub Actions workflows.
-*   **GCC**: For compiling the C launcher (required for `build-all.sh`).
+*   **A C compiler**: For compiling the C launcher (required for `build-all.sh`). On Linux, GCC, plus `aarch64-linux-gnu-gcc` to build the aarch64 binary on x86_64. On macOS, `cc` from the Xcode Command Line Tools.
 
 ## ✅ Validation
 
@@ -67,7 +67,7 @@ To create the standalone binaries (like `cf-updater-linux-x86_64`), we use `tool
 3.  Compiles `tools/launcher.c`. This C program acts as a self-extracting runner: it extracts the tools to a temp dir and executes the script.
 4.  Appends a `.tar.gz` payload of the tools+script to the compiled C binary.
 
-`curl` and the usual command line tools (`tar`, `sed`, `grep`) are taken from the host.
+`curl` and the usual command line tools (`tail`, `tar`, `sed`, `grep`) are taken from the host.
 
 **To build both Linux targets (x86_64 and aarch64):**
 ```bash

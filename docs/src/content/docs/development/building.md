@@ -41,7 +41,7 @@ All `src/` modules merged into one self-contained script:
 ./tools/build-all.sh macos aarch64
 ```
 
-Requires GCC. Artifacts land in `dist/`.
+Requires GCC on Linux, plus `aarch64-linux-gnu-gcc` to build the aarch64 binary on an x86_64 host. On macOS it requires `cc` from the Xcode Command Line Tools. Artifacts land in `dist/`.
 
 A download that fails, arrives truncated, is not an executable, or does not match its recorded digest aborts the build. Bumping a bundled tool means updating both the pinned version and its SHA-256 in `expected_sha256()`.
 
