@@ -164,3 +164,22 @@ function test_concurrent_rotation_keeps_the_old_log() {
 	assert_same "bin updater.log updater.log.old" "$(cd "$log_dir" && echo *)"
 	rm -rf "$log_dir"
 }
+
+# While another run rotates the log, its path is missing for an instant.
+function test_log_line_survives_while_the_file_is_being_rotated() {
+	local log_dir
+	log_dir=$(mktemp -d)
+	logger_init "$log_dir/updater.log"
+	mv "$log_dir/updater.log" "$log_dir/updater.log.claimed"
+	log_info "written mid-rotation" 2>/dev/null
+	assert_contains "written mid-rotation" "$(cat "$log_dir/updater.log" 2>/dev/null)"
+	rm -rf "$log_dir"
+}
+
+function test_unwritable_log_is_not_an_error_on_the_console() {
+	local out
+	LOG_FILE="/nonexistent/dir/updater.log"
+	out=$(log_info "hello" 2>&1)
+	assert_successful_code
+	assert_empty "$out"
+}

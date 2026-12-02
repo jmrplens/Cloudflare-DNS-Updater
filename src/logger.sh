@@ -86,8 +86,10 @@ _log() {
 	fi
 
 	# File Output (Plain, if init)
-	if [[ -n "$LOG_FILE" && -f "$LOG_FILE" ]]; then
-		echo "[${timestamp}] [${label}] ${msg}" >>"$LOG_FILE"
+	# Appending creates the file: another run may be rotating it right now.
+	# A log that cannot be written never gets in the way of the update.
+	if [[ -n "$LOG_FILE" ]]; then
+		{ echo "[${timestamp}] [${label}] ${msg}" >>"$LOG_FILE"; } 2>/dev/null || true
 	fi
 }
 
