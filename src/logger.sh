@@ -36,13 +36,35 @@ logger_init() {
 		size=${size//[[:space:]]/} # trim whitespace
 
 		if [[ $size -gt $max_size ]]; then
-			mv "$LOG_FILE" "${LOG_FILE}.old"
-			# simple header
-			echo "[$(date '+%Y-%m-%d %H:%M:%S')] Log rotated." >"$LOG_FILE"
+			_rotate_log "$max_size"
 		fi
 	else
 		touch "$LOG_FILE" 2>/dev/null
 	fi
+}
+
+# Move the log to .old, once. Several configs on one schedule share this log
+# and find it over the limit at the same time; a second move would replace
+# the history with the one-line file the first one left. mkdir is atomic
+# everywhere, so whoever creates the directory rotates and the rest go on.
+_rotate_log() {
+	local max_size="$1"
+	local lock="${LOG_FILE}.rotating"
+	local size
+
+	# A rotation takes an instant: an old lock is from a run that was killed
+	if [[ -d "$lock" && -n "$(find "$lock" -prune -mmin +5 2>/dev/null)" ]]; then
+		rmdir "$lock" 2>/dev/null
+	fi
+	mkdir "$lock" 2>/dev/null || return 0
+
+	# Another run may have rotated it while this one was getting here
+	size=$(wc -c <"$LOG_FILE" 2>/dev/null)
+	size=${size//[[:space:]]/}
+	if [[ ${size:-0} -gt $max_size ]] && mv "$LOG_FILE" "${LOG_FILE}.old"; then
+		echo "[$(date '+%Y-%m-%d %H:%M:%S')] Log rotated." >>"$LOG_FILE"
+	fi
+	rmdir "$lock" 2>/dev/null
 }
 
 # Generic Log Function

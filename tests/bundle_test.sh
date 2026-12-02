@@ -89,6 +89,45 @@ function test_monolith_lock_is_per_config_file() {
 	assert_contains 'LOCKFILE="/tmp/cloudflare-dns-updater-$LOCK_KEY.lock"' "$(cat "$MONOLITH")"
 }
 
+# --- Lock identity ---
+
+# Runs the launcher up to the lock (a missing HTTP client or config stops it
+# later) and prints the lock file it chose.
+function launcher_lock_for() {
+	bash -c "$(sed -n '/^CONFIG_FILE=/,/^if command -v flock/p' "$PROJECT_ROOT/cloudflare-dns-updater.sh" | sed '/^export PATH/d;$d'); printf '%s' \"\$LOCKFILE\"" launcher "$1"
+}
+
+function monolith_lock_for() {
+	bash -c "CONFIG_FILE=\"\$1\"; $(sed -n '/^# --- LOCK MECHANISM/,/^if command -v flock/p' "$MONOLITH" | sed '$d'); printf '%s' \"\$LOCKFILE\"" monolith "$1"
+}
+
+function _assert_lock_follows_the_file() {
+	local lock_for="$1" base
+	base=$(mktemp -d)
+	mkdir "$base/a" "$base/b"
+	touch "$base/a/cfg.yaml" "$base/b/cfg.yaml"
+	local rel_a rel_b dot_a abs_a
+	rel_a=$(cd "$base/a" && "$lock_for" cfg.yaml)
+	rel_b=$(cd "$base/b" && "$lock_for" cfg.yaml)
+	dot_a=$(cd "$base/b" && "$lock_for" ../a/cfg.yaml)
+	abs_a=$("$lock_for" "$base/a/cfg.yaml")
+	rm -rf "$base"
+	assert_not_empty "$abs_a"
+	# Same name in two directories: two files, two locks
+	assert_not_same "$rel_a" "$rel_b"
+	# One file, however it is written: one lock
+	assert_same "$abs_a" "$rel_a"
+	assert_same "$abs_a" "$dot_a"
+}
+
+function test_launcher_lock_follows_the_file_not_its_spelling() {
+	_assert_lock_follows_the_file launcher_lock_for
+}
+
+function test_monolith_lock_follows_the_file_not_its_spelling() {
+	_assert_lock_follows_the_file monolith_lock_for
+}
+
 # --- bundled toolchain on PATH ---
 
 function test_monolith_adds_bundled_bin_to_path() {

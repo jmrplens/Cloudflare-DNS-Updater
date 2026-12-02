@@ -283,6 +283,33 @@ function test_main_retries_updates_when_creation_is_rejected() {
 	assert_not_contains "Batch update failed." "$out"
 }
 
+function fake_api_batch_rejected() {
+	if [[ "$1" == "GET" ]]; then
+		echo "$UP_TO_DATE_JSON"
+	else
+		echo '{"success":false,"errors":[{"code":10000}]}'
+	fi
+}
+
+function test_main_fails_when_the_batch_is_rejected() {
+	# cli.md promises exit code 1 when a Cloudflare request fails. Cron and
+	# monitoring have nothing else to go by.
+	bashunit::mock get_public_ipv4 fake_public_v4_changed
+	bashunit::mock get_public_ipv6 fake_public_v6_current
+	bashunit::mock http_request fake_api_batch_rejected
+	bashunit::mock send_notification true
+	(main "$FIXTURES/main_config.yaml") >/dev/null 2>&1
+	assert_general_error
+}
+
+function test_main_succeeds_when_the_batch_is_accepted() {
+	bashunit::mock get_public_ipv4 fake_public_v4_current
+	bashunit::mock get_public_ipv6 fake_public_v6_current
+	bashunit::mock http_request fake_api_batch_rejected
+	(main "$FIXTURES/main_config.yaml") >/dev/null 2>&1
+	assert_successful_code
+}
+
 function test_main_help_flag_prints_usage() {
 	assert_contains "Usage:" "$(main --help)"
 }

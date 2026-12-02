@@ -137,3 +137,42 @@ function test_log_debug_redacted_sanitizes_output() {
 	assert_contains "calling with ********" "$(cat "$log_dir/updater.log")"
 	rm -rf "$log_dir"
 }
+
+# Several configs on one schedule start together, so they all find the log
+# over the limit. Only one may rotate it: a second move would replace the
+# rotated history with the one-line file the first one left behind.
+function test_concurrent_rotation_keeps_the_old_log() {
+	local log_dir i
+	log_dir=$(mktemp -d)
+	head -c $((1024 * 1024 + 16)) /dev/zero | tr '\0' 'x' >"$log_dir/updater.log"
+	# A slow mv holds the window open: every process has already read the
+	# size by the time the first one moves the file.
+	mkdir "$log_dir/bin"
+	printf '#!/bin/sh\nsleep 0.3\nexec /bin/mv "$@"\n' >"$log_dir/bin/mv"
+	chmod +x "$log_dir/bin/mv"
+	for i in 1 2 3 4 5; do
+		(
+			# Later processes start while the first is still rotating
+			sleep "0.$i"
+			PATH="$log_dir/bin:$PATH" logger_init "$log_dir/updater.log"
+		) &
+	done
+	wait
+	assert_greater_than 1048576 "$(wc -c <"$log_dir/updater.log.old")"
+	rm -rf "$log_dir"
+}
+
+function test_stale_rotation_lock_is_recovered() {
+	local log_dir
+	log_dir=$(mktemp -d)
+	head -c $((1024 * 1024 + 16)) /dev/zero | tr '\0' 'x' >"$log_dir/updater.log"
+	mkdir "$log_dir/updater.log.rotating"
+	touch -d '2 hours ago' "$log_dir/updater.log.rotating" 2>/dev/null ||
+		touch -t 202001010000 "$log_dir/updater.log.rotating"
+	logger_init "$log_dir/updater.log"
+	test -f "$log_dir/updater.log.old"
+	assert_successful_code
+	test -d "$log_dir/updater.log.rotating"
+	assert_general_error
+	rm -rf "$log_dir"
+}
