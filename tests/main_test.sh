@@ -303,9 +303,18 @@ function test_main_fails_when_the_batch_is_rejected() {
 }
 
 function test_main_succeeds_when_the_batch_is_accepted() {
+	bashunit::mock get_public_ipv4 fake_public_v4_changed
+	bashunit::mock get_public_ipv6 fake_public_v6_current
+	bashunit::mock http_request fake_api_needs_update
+	bashunit::mock send_notification true
+	(main "$FIXTURES/main_config.yaml") >/dev/null 2>&1
+	assert_successful_code
+}
+
+function test_main_succeeds_when_nothing_changed() {
 	bashunit::mock get_public_ipv4 fake_public_v4_current
 	bashunit::mock get_public_ipv6 fake_public_v6_current
-	bashunit::mock http_request fake_api_batch_rejected
+	bashunit::mock http_request fake_api_all_current
 	(main "$FIXTURES/main_config.yaml") >/dev/null 2>&1
 	assert_successful_code
 }

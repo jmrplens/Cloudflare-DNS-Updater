@@ -39,7 +39,7 @@ done
 # The key is the absolute path: "cfg.yaml" in two directories is two files,
 # and a relative path is the same file as its absolute form.
 LOCK_PATH="$CONFIG_FILE"
-if LOCK_DIR=$(cd "$(dirname "$CONFIG_FILE")" 2>/dev/null && pwd -P); then
+if LOCK_DIR=$(cd -P "$(dirname "$CONFIG_FILE")" 2>/dev/null && pwd -P); then
 	LOCK_PATH="$LOCK_DIR/$(basename "$CONFIG_FILE")"
 fi
 LOCK_KEY=$(printf '%s' "$LOCK_PATH" | cksum | cut -d' ' -f1)

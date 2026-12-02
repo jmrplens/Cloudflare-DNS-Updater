@@ -44,27 +44,29 @@ logger_init() {
 }
 
 # Move the log to .old, once. Several configs on one schedule share this log
-# and find it over the limit at the same time; a second move would replace
-# the history with the one-line file the first one left. mkdir is atomic
-# everywhere, so whoever creates the directory rotates and the rest go on.
+# and find it over the limit at the same time; moving it straight to .old let
+# a second run replace the history with the one-line file the first one left.
+# So a run first renames the log to a name of its own, which only one of them
+# can do to a given file, and looks at what it got: a log over the limit
+# becomes .old, and one that had just been rotated goes back.
 _rotate_log() {
 	local max_size="$1"
-	local lock="${LOG_FILE}.rotating"
-	local size
+	local claimed size
 
-	# A rotation takes an instant: an old lock is from a run that was killed
-	if [[ -d "$lock" && -n "$(find "$lock" -prune -mmin +5 2>/dev/null)" ]]; then
-		rmdir "$lock" 2>/dev/null
+	claimed=$(mktemp "${LOG_FILE}.XXXXXX" 2>/dev/null) || return 0
+	if ! mv "$LOG_FILE" "$claimed" 2>/dev/null; then
+		rm -f "$claimed"
+		return 0
 	fi
-	mkdir "$lock" 2>/dev/null || return 0
 
-	# Another run may have rotated it while this one was getting here
-	size=$(wc -c <"$LOG_FILE" 2>/dev/null)
+	size=$(wc -c <"$claimed")
 	size=${size//[[:space:]]/}
-	if [[ ${size:-0} -gt $max_size ]] && mv "$LOG_FILE" "${LOG_FILE}.old"; then
+	if [[ ${size:-0} -gt $max_size ]]; then
 		echo "[$(date '+%Y-%m-%d %H:%M:%S')] Log rotated." >>"$LOG_FILE"
+		mv "$claimed" "${LOG_FILE}.old"
+	else
+		cat "$claimed" >>"$LOG_FILE" && rm -f "$claimed"
 	fi
-	rmdir "$lock" 2>/dev/null
 }
 
 # Generic Log Function

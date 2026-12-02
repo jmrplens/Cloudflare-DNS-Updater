@@ -106,11 +106,16 @@ function _assert_lock_follows_the_file() {
 	base=$(mktemp -d)
 	mkdir "$base/a" "$base/b"
 	touch "$base/a/cfg.yaml" "$base/b/cfg.yaml"
-	local rel_a rel_b dot_a abs_a
+	mkdir "$base/b/sub"
+	ln -s ../b/sub "$base/a/link"
+	local rel_a rel_b dot_a abs_a abs_b link_b
 	rel_a=$(cd "$base/a" && "$lock_for" cfg.yaml)
 	rel_b=$(cd "$base/b" && "$lock_for" cfg.yaml)
 	dot_a=$(cd "$base/b" && "$lock_for" ../a/cfg.yaml)
 	abs_a=$("$lock_for" "$base/a/cfg.yaml")
+	abs_b=$("$lock_for" "$base/b/cfg.yaml")
+	# The kernel follows the link before "..", so this is b/cfg.yaml
+	link_b=$("$lock_for" "$base/a/link/../cfg.yaml")
 	rm -rf "$base"
 	assert_not_empty "$abs_a"
 	# Same name in two directories: two files, two locks
@@ -118,6 +123,7 @@ function _assert_lock_follows_the_file() {
 	# One file, however it is written: one lock
 	assert_same "$abs_a" "$rel_a"
 	assert_same "$abs_a" "$dot_a"
+	assert_same "$abs_b" "$link_b"
 }
 
 function test_launcher_lock_follows_the_file_not_its_spelling() {

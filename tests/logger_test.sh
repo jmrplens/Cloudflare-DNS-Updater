@@ -159,20 +159,8 @@ function test_concurrent_rotation_keeps_the_old_log() {
 	done
 	wait
 	assert_greater_than 1048576 "$(wc -c <"$log_dir/updater.log.old")"
-	rm -rf "$log_dir"
-}
-
-function test_stale_rotation_lock_is_recovered() {
-	local log_dir
-	log_dir=$(mktemp -d)
-	head -c $((1024 * 1024 + 16)) /dev/zero | tr '\0' 'x' >"$log_dir/updater.log"
-	mkdir "$log_dir/updater.log.rotating"
-	touch -d '2 hours ago' "$log_dir/updater.log.rotating" 2>/dev/null ||
-		touch -t 202001010000 "$log_dir/updater.log.rotating"
-	logger_init "$log_dir/updater.log"
-	test -f "$log_dir/updater.log.old"
-	assert_successful_code
-	test -d "$log_dir/updater.log.rotating"
-	assert_general_error
+	# Whoever took the new file by mistake put it back
+	assert_contains "Log rotated" "$(cat "$log_dir/updater.log")"
+	assert_same "bin updater.log updater.log.old" "$(cd "$log_dir" && echo *)"
 	rm -rf "$log_dir"
 }
