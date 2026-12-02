@@ -25,7 +25,7 @@ echo -e "${GREEN}Starting validation...${NC}"
 # 1. ShellCheck (Static Analysis & Security)
 if check_tool "shellcheck" "Static Analysis"; then
 	echo "Running ShellCheck..."
-	if shellcheck "$PROJECT_ROOT"/*.sh "$PROJECT_ROOT"/src/*.sh "$PROJECT_ROOT"/tests/*.sh; then
+	if shellcheck "$PROJECT_ROOT"/*.sh "$PROJECT_ROOT"/src/*.sh "$PROJECT_ROOT"/tools/*.sh "$PROJECT_ROOT"/tests/*.sh; then
 		echo -e "${GREEN}✔ ShellCheck passed!${NC}"
 	else
 		echo -e "${RED}✘ ShellCheck found issues.${NC}"
@@ -36,7 +36,7 @@ fi
 # 2. Syntax Check (Bash -n)
 echo "Running syntax check (bash -n)..."
 syntax_errors=0
-for file in "$PROJECT_ROOT"/*.sh "$PROJECT_ROOT"/src/*.sh "$PROJECT_ROOT"/tests/*.sh; do
+for file in "$PROJECT_ROOT"/*.sh "$PROJECT_ROOT"/src/*.sh "$PROJECT_ROOT"/tools/*.sh "$PROJECT_ROOT"/tests/*.sh; do
 	if ! bash -n "$file"; then
 		echo -e "${RED}✘ Syntax error in \"$file\"${NC}"
 		syntax_errors=$((syntax_errors + 1))
@@ -56,7 +56,8 @@ if check_tool "shfmt" "Formatting"; then
 	if shfmt -d "$PROJECT_ROOT"/*.sh "$PROJECT_ROOT/src" "$PROJECT_ROOT/tools" "$PROJECT_ROOT/tests"; then
 		echo -e "${GREEN}✔ Formatting is correct!${NC}"
 	else
-		echo -e "${YELLOW}⚠ Formatting issues found. Run 'shfmt -w .' to fix.${NC}"
+		echo -e "${RED}✘ Formatting issues found. Run 'shfmt -w *.sh src tools tests' to fix.${NC}"
+		EXIT_CODE=1
 	fi
 fi
 

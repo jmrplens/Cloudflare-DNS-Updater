@@ -36,12 +36,36 @@ logger_init() {
 		size=${size//[[:space:]]/} # trim whitespace
 
 		if [[ $size -gt $max_size ]]; then
-			mv "$LOG_FILE" "${LOG_FILE}.old"
-			# simple header
-			echo "[$(date '+%Y-%m-%d %H:%M:%S')] Log rotated." >"$LOG_FILE"
+			_rotate_log "$max_size"
 		fi
 	else
 		touch "$LOG_FILE" 2>/dev/null
+	fi
+}
+
+# Move the log to .old, once. Several configs on one schedule share this log
+# and find it over the limit at the same time; moving it straight to .old let
+# a second run replace the history with the one-line file the first one left.
+# So a run first renames the log to a name of its own, which only one of them
+# can do to a given file, and looks at what it got: a log over the limit
+# becomes .old, and one that had just been rotated goes back.
+_rotate_log() {
+	local max_size="$1"
+	local claimed size
+
+	claimed=$(mktemp "${LOG_FILE}.XXXXXX" 2>/dev/null) || return 0
+	if ! mv "$LOG_FILE" "$claimed" 2>/dev/null; then
+		rm -f "$claimed"
+		return 0
+	fi
+
+	size=$(wc -c <"$claimed")
+	size=${size//[[:space:]]/}
+	if [[ ${size:-0} -gt $max_size ]]; then
+		echo "[$(date '+%Y-%m-%d %H:%M:%S')] Log rotated." >>"$LOG_FILE"
+		mv "$claimed" "${LOG_FILE}.old"
+	else
+		cat "$claimed" >>"$LOG_FILE" && rm -f "$claimed"
 	fi
 }
 
@@ -62,8 +86,10 @@ _log() {
 	fi
 
 	# File Output (Plain, if init)
-	if [[ -n "$LOG_FILE" && -f "$LOG_FILE" ]]; then
-		echo "[${timestamp}] [${label}] ${msg}" >>"$LOG_FILE"
+	# Appending creates the file: another run may be rotating it right now.
+	# A log that cannot be written never gets in the way of the update.
+	if [[ -n "$LOG_FILE" ]]; then
+		{ echo "[${timestamp}] [${label}] ${msg}" >>"$LOG_FILE"; } 2>/dev/null || true
 	fi
 }
 

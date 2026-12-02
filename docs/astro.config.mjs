@@ -15,6 +15,7 @@ import {
 	softwareId,
 	sourceCodeId,
 } from './src/site-meta.mjs';
+import { metaCsp } from './src/meta-csp.mjs';
 
 // Single-sourced project version (the repo-root VERSION file also drives releases)
 const version = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim();
@@ -61,7 +62,7 @@ const featureList = [
 	'Runs from source on Linux, macOS, and Windows under Git Bash, MSYS2 or WSL, plus standalone binaries for Linux and macOS that bundle bash and jq',
 ];
 const softwareRequirements =
-	'A Cloudflare zone and an API token with Edit zone DNS permission. From source: Bash 4+, an HTTP client (curl, GNU Wget 1.15 or later, or PowerShell) and (recommended) jq. Standalone binaries (Linux and macOS) bundle bash and jq, and take the HTTP client and tar from the host.';
+	'A Cloudflare zone and an API token with Edit zone DNS permission. From source: Bash 4+, an HTTP client (curl, GNU Wget 1.15 or later, or PowerShell) and (recommended) jq. Standalone binaries (Linux and macOS) bundle bash and jq, and take the HTTP client, tar, tail and the usual command line tools from the host.';
 
 // --- Canonical identity --------------------------------------------------
 // The `#person` entity is no longer restated here; it is fetched from its
@@ -427,5 +428,7 @@ export default defineConfig({
 				},
 			],
 		}),
+		// Last: it hashes the inline scripts the others wrote.
+		metaCsp(),
 	],
 });

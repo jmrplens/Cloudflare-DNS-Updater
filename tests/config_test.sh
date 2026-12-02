@@ -168,3 +168,92 @@ function test_parses_crlf_config() {
 function test_missing_config_file_returns_error() {
 	assert_general_error "$(parse_config "$FIXTURES/does-not-exist.yaml" 2>/dev/null)"
 }
+
+# --- Notification block boundaries ---
+
+# Writes a config whose notifications: block is stdin, and parses it.
+function _parse_notifications() {
+	local file
+	file=$(mktemp)
+	{
+		printf 'cloudflare:\n  zone_id: "z"\n  api_token: "t"\n'
+		cat
+	} >"$file"
+	parse_config "$file"
+	rm -f "$file"
+}
+
+function test_notification_comments_do_not_push_settings_out() {
+	_parse_notifications <<'YAML'
+notifications:
+  telegram:
+    # one
+    # two
+    # three
+    # four
+    enabled: true
+    bot_token: "bot"
+    chat_id: "77"
+YAML
+	assert_same "true" "$TG_ENABLED"
+	assert_same "bot" "$TG_BOT_TOKEN"
+	assert_same "77" "$TG_CHAT_ID"
+}
+
+function test_telegram_does_not_inherit_discord_settings() {
+	_parse_notifications <<'YAML'
+notifications:
+  telegram:
+    bot_token: "bot"
+    chat_id: "77"
+  discord:
+    enabled: true
+    webhook_url: "https://discord.example.invalid/wh"
+YAML
+	assert_empty "$TG_ENABLED"
+	assert_same "true" "$DISCORD_ENABLED"
+}
+
+function test_comment_naming_a_service_is_not_its_block() {
+	_parse_notifications <<'YAML'
+# telegram: see the docs
+enabled: true
+chat_id: "wrong"
+notifications:
+  telegram:
+    enabled: false
+    chat_id: "right"
+YAML
+	assert_same "false" "$TG_ENABLED"
+	assert_same "right" "$TG_CHAT_ID"
+}
+
+function test_notification_block_ends_at_next_top_level_key() {
+	_parse_notifications <<'YAML'
+notifications:
+  discord:
+    webhook_url: "https://discord.example.invalid/wh"
+other:
+  enabled: true
+YAML
+	assert_empty "$DISCORD_ENABLED"
+}
+
+function test_notification_blocks_parse_with_crlf() {
+	_parse_notifications < <(printf 'notifications:\r\n  telegram:\r\n    enabled: true\r\n    chat_id: "5"\r\n  discord:\r\n    enabled: false\r\n')
+	assert_same "true" "$TG_ENABLED"
+	assert_same "5" "$TG_CHAT_ID"
+	assert_same "false" "$DISCORD_ENABLED"
+}
+
+function test_notification_comment_at_column_zero_stays_inside_the_block() {
+	_parse_notifications <<'YAML'
+notifications:
+  telegram:
+# a comment without indentation
+    enabled: true
+    chat_id: "9"
+YAML
+	assert_same "true" "$TG_ENABLED"
+	assert_same "9" "$TG_CHAT_ID"
+}

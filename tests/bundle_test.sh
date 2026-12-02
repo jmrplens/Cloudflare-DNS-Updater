@@ -89,6 +89,51 @@ function test_monolith_lock_is_per_config_file() {
 	assert_contains 'LOCKFILE="/tmp/cloudflare-dns-updater-$LOCK_KEY.lock"' "$(cat "$MONOLITH")"
 }
 
+# --- Lock identity ---
+
+# Runs the launcher up to the lock (a missing HTTP client or config stops it
+# later) and prints the lock file it chose.
+function launcher_lock_for() {
+	bash -c "$(sed -n '/^CONFIG_FILE=/,/^if command -v flock/p' "$PROJECT_ROOT/cloudflare-dns-updater.sh" | sed '/^export PATH/d;$d'); printf '%s' \"\$LOCKFILE\"" launcher "$1"
+}
+
+function monolith_lock_for() {
+	bash -c "CONFIG_FILE=\"\$1\"; $(sed -n '/^# --- LOCK MECHANISM/,/^if command -v flock/p' "$MONOLITH" | sed '$d'); printf '%s' \"\$LOCKFILE\"" monolith "$1"
+}
+
+function _assert_lock_follows_the_file() {
+	local lock_for="$1" base
+	base=$(mktemp -d)
+	mkdir "$base/a" "$base/b"
+	touch "$base/a/cfg.yaml" "$base/b/cfg.yaml"
+	mkdir "$base/b/sub"
+	ln -s ../b/sub "$base/a/link"
+	local rel_a rel_b dot_a abs_a abs_b link_b
+	rel_a=$(cd "$base/a" && "$lock_for" cfg.yaml)
+	rel_b=$(cd "$base/b" && "$lock_for" cfg.yaml)
+	dot_a=$(cd "$base/b" && "$lock_for" ../a/cfg.yaml)
+	abs_a=$("$lock_for" "$base/a/cfg.yaml")
+	abs_b=$("$lock_for" "$base/b/cfg.yaml")
+	# The kernel follows the link before "..", so this is b/cfg.yaml
+	link_b=$("$lock_for" "$base/a/link/../cfg.yaml")
+	rm -rf "$base"
+	assert_not_empty "$abs_a"
+	# Same name in two directories: two files, two locks
+	assert_not_same "$rel_a" "$rel_b"
+	# One file, however it is written: one lock
+	assert_same "$abs_a" "$rel_a"
+	assert_same "$abs_a" "$dot_a"
+	assert_same "$abs_b" "$link_b"
+}
+
+function test_launcher_lock_follows_the_file_not_its_spelling() {
+	_assert_lock_follows_the_file launcher_lock_for
+}
+
+function test_monolith_lock_follows_the_file_not_its_spelling() {
+	_assert_lock_follows_the_file monolith_lock_for
+}
+
 # --- bundled toolchain on PATH ---
 
 function test_monolith_adds_bundled_bin_to_path() {
@@ -242,11 +287,32 @@ function test_recorded_digests_cover_every_fetched_asset() {
 # names. These read every script in tools/, so a leftover fails here too.
 
 function test_every_curl_in_tools_fails_on_http_errors() {
-	local silent
-	silent=$(grep -hE '(^|[[:space:](])curl[[:space:]]+-' "$PROJECT_ROOT"/tools/*.sh |
-		grep -v '^[[:space:]]*#' |
-		grep -vE '[[:space:]](-[[:alpha:]]*f[[:alpha:]]*|--fail)([[:space:]]|$)' || true)
-	assert_empty "$silent"
+	assert_empty "$(cat "$PROJECT_ROOT"/tools/*.sh | _curls_without_fail)"
+}
+
+# The curl commands on stdin that carry no -f or --fail. Comments are dropped
+# first, so neither a commented-out curl nor a "-f" in a comment counts.
+function _curls_without_fail() {
+	sed -E 's/(^|[[:space:]])#.*$//' |
+		grep -E '(^|[[:space:](])curl[[:space:]]' |
+		grep -vE '[[:space:]](-[[:alpha:]]*f[[:alpha:]]*|--fail)([[:space:]]|$)' || true
+}
+
+function test_curl_guard_catches_every_spelling() {
+	# shellcheck disable=SC2016 # literal source text
+	assert_not_empty "$(echo 'curl -s "$url" -o "$dest"' | _curls_without_fail)"
+	# shellcheck disable=SC2016 # literal source text
+	assert_not_empty "$(echo 'curl "$url" -o "$dest"' | _curls_without_fail)"
+	# shellcheck disable=SC2016 # literal source text
+	assert_not_empty "$(echo 'curl -s "$url" # add -f later' | _curls_without_fail)"
+	# shellcheck disable=SC2016 # literal source text
+	assert_empty "$(echo 'curl "$url" -fsSL -o "$dest"' | _curls_without_fail)"
+	assert_empty "$(echo '# curl is taken from the host' | _curls_without_fail)"
+}
+
+function test_build_starts_from_an_empty_work_dir() {
+	# shellcheck disable=SC2016 # asserting on literal source text
+	assert_contains 'rm -rf "$work_dir"' "$(cat "$BUILDER")"
 }
 
 function test_no_tool_downloads_from_latest() {

@@ -39,7 +39,13 @@ done
 # One lock per config file, so several configs (different zones, different
 # schedules) can run concurrently while a single config still cannot overlap
 # with itself.
-LOCK_KEY=$(printf '%s' "$CONFIG_FILE" | cksum | cut -d' ' -f1)
+# The key is the absolute path: "cfg.yaml" in two directories is two files,
+# and a relative path is the same file as its absolute form.
+LOCK_PATH="$CONFIG_FILE"
+if LOCK_DIR=$(cd -P "$(dirname "$CONFIG_FILE")" 2>/dev/null && pwd -P); then
+	LOCK_PATH="$LOCK_DIR/$(basename "$CONFIG_FILE")"
+fi
+LOCK_KEY=$(printf '%s' "$LOCK_PATH" | cksum | cut -d' ' -f1)
 LOCKFILE="/tmp/cloudflare-dns-updater-$LOCK_KEY.lock"
 # Fallback if /tmp is not available
 if [[ ! -d "/tmp" ]]; then

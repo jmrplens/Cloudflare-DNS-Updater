@@ -41,7 +41,7 @@ Todos los módulos de `src/` fusionados en un único script autocontenido:
 ./tools/build-all.sh macos aarch64
 ```
 
-Requiere GCC. Los artefactos se generan en `dist/`.
+Requiere GCC en Linux, y además `aarch64-linux-gnu-gcc` para compilar el binario aarch64 en un host x86_64. En macOS requiere `cc`, de las Xcode Command Line Tools. Los artefactos quedan en `dist/`.
 
 Una descarga que falle, llegue truncada, no sea un ejecutable o no coincida con su digest registrado aborta la compilación. Actualizar una herramienta empaquetada implica cambiar tanto la versión fijada como su SHA-256 en `expected_sha256()`.
 

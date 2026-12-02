@@ -28,7 +28,7 @@ The source launcher (`cloudflare-dns-updater.sh`) always uses the `cloudflare-dn
 
 ## Concurrency
 
-Only one instance runs at a time: the program takes an exclusive lock (`flock` when available, with a PID-file fallback) on `/tmp/cloudflare-dns-updater.lock`. A second invocation exits immediately with a message — which makes aggressive cron schedules safe.
+Only one instance runs at a time per config file: the program takes an exclusive lock (`flock` when available, with a PID-file fallback) on `/tmp/cloudflare-dns-updater-KEY.lock`, where `KEY` is derived from the absolute path of the config. Different configs can run at the same time. A second invocation exits immediately with a message — which makes aggressive cron schedules safe.
 
 ## Logs
 
