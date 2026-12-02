@@ -167,6 +167,8 @@ build_target() {
 	echo -e "${BLUE}Building for $label...${NC}"
 	local work_dir="$BUILD_DIR/$label"
 	local bin_dir="$work_dir/bin"
+	# Start empty: a leftover from an older build would end up in the payload
+	rm -rf "$work_dir"
 	mkdir -p "$bin_dir"
 
 	# --- Download Toolchain ---

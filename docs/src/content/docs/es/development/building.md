@@ -41,7 +41,7 @@ Todos los módulos de `src/` fusionados en un único script autocontenido:
 ./tools/build-all.sh macos aarch64
 ```
 
-Requiere GCC. Los artefactos se generan en `dist/`.
+Requiere GCC en Linux, y además `aarch64-linux-gnu-gcc` para compilar el binario aarch64 en un host x86_64. En macOS requiere `cc`, de las Xcode Command Line Tools. Los artefactos quedan en `dist/`.
 
 Una descarga que falle, llegue truncada, no sea un ejecutable o no coincida con su digest registrado aborta la compilación. Actualizar una herramienta empaquetada implica cambiar tanto la versión fijada como su SHA-256 en `expected_sha256()`.
 
@@ -52,4 +52,4 @@ Las releases se controlan con el fichero `VERSION` de la raíz del repositorio:
 1. Sube la versión en **ambos** sitios: el fichero `VERSION` y la constante `VERSION` de `src/main.sh` (un test unitario falla si difieren).
 2. Mergea a `main`.
 
-El workflow **Build & Release Binaries** (que solo se dispara con cambios en `VERSION`) compila los cinco binarios, crea el tag `vX.Y.Z` y publica la release de GitHub con notas autogeneradas. Ejecutar el workflow manualmente (`workflow_dispatch`) compila los binarios sin publicar nada.
+El workflow **Build & Release Binaries** (que solo se dispara con cambios en `VERSION`) compila los cuatro binarios (Linux y macOS, cada uno para x86_64 y aarch64), crea el tag `vX.Y.Z` y publica la release de GitHub con notas autogeneradas. Ejecutar el workflow manualmente (`workflow_dispatch`) compila los binarios sin publicar nada.
