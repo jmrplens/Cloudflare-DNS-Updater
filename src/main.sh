@@ -288,6 +288,7 @@ main() {
 		else
 			log_error "Batch update failed."
 			send_notification "Cloudflare DNS: Batch update failed."
+			return 1
 		fi
 	else
 		log_success "No changes needed. All records are up to date."

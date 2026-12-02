@@ -33,9 +33,9 @@ jobs:
         uses: withastro/action@v6
         with:
           path: ./docs
-          # Project minimum is Node 24 (also the action's default)
-          node-version: 24
-          package-manager: pnpm@11.21.0
+          # Current Node LTS, same as "engines" in package.json
+          node-version: 26
+          package-manager: pnpm@12.25.1
 
   deploy:
     name: Deploy to GitHub Pages

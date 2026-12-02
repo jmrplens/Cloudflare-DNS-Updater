@@ -66,3 +66,7 @@ function test_telegram_skipped_without_credentials() {
 	send_notification "no creds"
 	assert_have_been_called_times 0 http_request
 }
+
+function test_url_encode_encodes_utf8_bytes() {
+	assert_same "se%C3%B1al%20%E2%9C%93" "$(LC_ALL=C.UTF-8 url_encode "señal ✓")"
+}
