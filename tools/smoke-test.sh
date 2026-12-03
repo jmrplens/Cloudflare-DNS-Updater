@@ -160,6 +160,7 @@ run_fake 192.0.2.1 true smoke.yaml
 check "records up to date: exits 0" exited 0
 check "records up to date: says so" said "No changes needed"
 check "records up to date: sends no update" sent_nothing
+check "no other program's help is printed" not_said "Manipulates network routing tables"
 check "both records were read" said "Parsed 2 records"
 case " $without " in
 *" jq "*) check "without jq: falls back to sed" said "jq not found" ;;

@@ -16,6 +16,12 @@ Pre-compiled binaries are available for Linux and macOS. They bundle Bash and jq
    chmod +x cf-updater-linux-x86_64
    ```
 
+   macOS may refuse to open a binary downloaded with a browser, because it is not signed with an Apple developer account. Remove the mark the browser left on it, and it runs:
+
+   ```bash
+   xattr -d com.apple.quarantine cf-updater-macos-aarch64
+   ```
+
 3. Run it from the directory that contains your `cloudflare-dns.yaml`, or pass the config path as an argument:
 
    ```bash

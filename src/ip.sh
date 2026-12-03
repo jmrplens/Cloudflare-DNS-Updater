@@ -6,8 +6,8 @@ get_default_interface() {
 		# Linux
 		ip route show default | head -n1 | sed -n 's/.*dev \([^ ]*\).*/\1/p'
 	elif command -v route >/dev/null 2>&1; then
-		# macOS / BSD
-		route -n get default | grep 'interface:' | awk '{print $2}'
+		# macOS / BSD. Windows has a route too, which answers with its help.
+		route -n get default 2>/dev/null | grep 'interface:' | awk '{print $2}'
 	fi
 }
 

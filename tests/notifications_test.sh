@@ -7,6 +7,8 @@ PROJECT_ROOT="$TESTS_DIR/.."
 function set_up() {
 	export DEBUG="false" SILENT="true" FORCE="false"
 	# shellcheck source=/dev/null
+	source "$PROJECT_ROOT/src/logger.sh"
+	# shellcheck source=/dev/null
 	source "$PROJECT_ROOT/src/notifications.sh"
 }
 
@@ -69,4 +71,50 @@ function test_telegram_skipped_without_credentials() {
 
 function test_url_encode_encodes_utf8_bytes() {
 	assert_same "se%C3%B1al%20%E2%9C%93" "$(LC_ALL=C.UTF-8 url_encode "señal ✓")"
+}
+
+# --- rejected notifications ---
+
+function fake_telegram_ok() { echo '{"ok":true,"result":{"message_id":1}}'; }
+function fake_telegram_refuses() { echo '{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}'; }
+function fake_discord_refuses() { echo '{"message": "Unknown Webhook", "code": 10015}'; }
+function fake_answer_empty() { :; }
+function fake_no_answer() { return 6; }
+
+# Usage: notification_output MOCK telegram|discord
+function notification_output() {
+	TG_ENABLED="false" TG_BOT_TOKEN="bt-secret" TG_CHAT_ID="42"
+	DISCORD_ENABLED="false" DISCORD_WEBHOOK="https://discord.example.invalid/wh-secret"
+	[[ "$2" == "telegram" ]] && TG_ENABLED="true" || DISCORD_ENABLED="true"
+	bashunit::mock http_request "$1"
+	SILENT="false" send_notification "hello" 2>&1
+	echo "status $?"
+}
+
+function test_accepted_notifications_print_nothing() {
+	assert_same "status 0" "$(notification_output fake_telegram_ok telegram)"
+	# Discord answers 204, with no body
+	assert_same "status 0" "$(notification_output fake_answer_empty discord)"
+}
+
+function test_refused_telegram_notification_says_why() {
+	local out
+	out=$(notification_output fake_telegram_refuses telegram)
+	assert_contains "Telegram notification was not sent: Bad Request: chat not found" "$out"
+	assert_not_contains "bt-secret" "$out"
+	# It is a warning: the DNS update itself went well
+	assert_contains "status 0" "$out"
+}
+
+function test_refused_discord_notification_says_why() {
+	local out
+	out=$(notification_output fake_discord_refuses discord)
+	assert_contains "Discord notification was not sent: Unknown Webhook" "$out"
+	assert_not_contains "wh-secret" "$out"
+	assert_contains "status 0" "$out"
+}
+
+function test_unanswered_notification_is_reported() {
+	assert_contains "Telegram notification was not sent: no answer" "$(notification_output fake_no_answer telegram)"
+	assert_contains "Discord notification was not sent: no answer" "$(notification_output fake_no_answer discord)"
 }

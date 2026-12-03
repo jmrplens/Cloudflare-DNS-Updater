@@ -203,3 +203,32 @@ function test_batch_update_fails_on_api_error() {
 	bashunit::mock http_request fake_http_request_failure
 	assert_general_error "$(cf_batch_update '{"puts":[]}' 2>/dev/null)"
 }
+
+# --- why Cloudflare refused ---
+
+function fake_http_request_bad_ttl() {
+	echo '{"result":null,"success":false,"errors":[{"code":9021,"message":"Invalid TTL. Must be between 60 and 86400."},{"code":1,"message":"Second \"reason\""}],"messages":[]}'
+}
+function fake_http_request_no_answer() { return 7; }
+
+function test_refused_batch_says_why() {
+	bashunit::mock http_request fake_http_request_bad_ttl
+	local out
+	out=$(cf_batch_update '{"puts":[]}' 2>&1 >/dev/null)
+	assert_contains 'Batch update failed! Cloudflare says: Invalid TTL. Must be between 60 and 86400.; Second "reason"' "$out"
+}
+
+function test_refused_fetch_says_why() {
+	bashunit::mock http_request fake_http_request_bad_ttl
+	local out
+	out=$(cf_get_all_records "A" 2>&1 >/dev/null)
+	assert_contains "Failed to fetch records (page 1). Cloudflare says: Invalid TTL." "$out"
+}
+
+function test_failure_without_a_reason_invents_none() {
+	bashunit::mock http_request fake_http_request_no_answer
+	local out
+	out=$(cf_batch_update '{"puts":[]}' 2>&1 >/dev/null)
+	assert_contains "Batch update failed!" "$out"
+	assert_not_contains "Cloudflare says" "$out"
+}

@@ -2,6 +2,17 @@
 
 CF_API_URL="https://api.cloudflare.com/client/v4"
 
+# The reason Cloudflare gave in an error response, to add to a message; nothing
+# when it gave none. Works without jq.
+cf_error_reason() {
+	local reason
+	reason=$(printf '%s\n' "$1" |
+		grep -oE '"message"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' |
+		sed -e 's/^"message"[[:space:]]*:[[:space:]]*"//' -e 's/"$//' -e 's/\\"/"/g' |
+		awk 'NR > 1 { printf "; " } { printf "%s", $0 }')
+	[[ -z "$reason" ]] || sanitize_log " Cloudflare says: $reason"
+}
+
 # Fetch all records (optional filter by type), following pagination.
 # NOTE: "type" accepts a comma-separated list (e.g. "A,AAAA"). This is
 # undocumented Cloudflare API behavior (the public schema models a single
@@ -31,7 +42,7 @@ cf_get_all_records() {
 		log_debug_redacted "API Response: $response"
 
 		if [[ "$response" != *"\"success\":true"* ]]; then
-			log_error "Failed to fetch records (page $page)"
+			log_error "Failed to fetch records (page $page).$(cf_error_reason "$response")"
 			log_debug_redacted "$response"
 			return 1
 		fi
@@ -133,7 +144,7 @@ cf_batch_update() {
 	if [[ "$response" == *"\"success\":true"* ]]; then
 		return 0
 	else
-		log_error "Batch update failed!"
+		log_error "Batch update failed!$(cf_error_reason "$response")"
 		log_debug_redacted "$response"
 		return 1
 	fi

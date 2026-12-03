@@ -33,6 +33,7 @@ Pre-compiled binaries bundle Bash and jq, so neither has to be installed on the 
     ```bash
     chmod +x cf-updater-linux-x86_64
     ```
+    macOS may refuse to open a binary downloaded with a browser, because it is not signed with an Apple developer account. `xattr -d com.apple.quarantine cf-updater-macos-aarch64` removes the mark the browser left on it.
 
 ### Option B: Run from Source
 If you prefer to run the script directly, ensure you have the required dependencies installed.
