@@ -3,16 +3,25 @@ name: Build & Release Binaries
 
 # Releases are cut by bumping the VERSION file (keep src/main.sh's
 # VERSION constant in sync — a unit test enforces it). Pushes to main
-# that don't touch VERSION no longer rebuild or republish anything;
-# workflow_dispatch runs build-only (no release).
+# that don't touch VERSION no longer rebuild or republish anything.
+# Pull requests and workflow_dispatch build the binaries and run them on
+# every system, without releasing anything.
 on:
   push:
     branches: [main]
     paths: ["VERSION"]
+  pull_request:
+    branches: [main]
+    paths:
+      - "VERSION"
+      - "src/**"
+      - "tools/**"
+      - "cloudflare-dns-updater.sh"
+      - ".github/workflows/binaries.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-linux:
@@ -77,10 +86,62 @@ jobs:
           name: macos-${{ matrix.arch }}
           path: dist/cf-updater-macos-*
 
+  # Building is not enough: each binary runs on the system it is for, before
+  # anything is released.
+  run-binary:
+    name: Run ${{ matrix.binary }} (${{ matrix.runner }})
+    needs: [build-linux, build-macos]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {binary: linux-x86_64, runner: ubuntu-latest}
+          - {binary: linux-aarch64, runner: ubuntu-24.04-arm}
+          - {binary: macos-x86_64, runner: macos-15-intel}
+          - {binary: macos-aarch64, runner: macos-latest}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.binary }}
+          path: artifacts
+      - name: Run the binary
+        run: |
+          chmod +x artifacts/cf-updater-${{ matrix.binary }}
+          ./tools/smoke-test.sh --online artifacts/cf-updater-${{ matrix.binary }}
+      # No bash and no jq here, and an old glibc or none at all: only what
+      # the binary carries can make it work.
+      - name: Run it on old and minimal Linux systems
+        if: runner.os == 'Linux'
+        run: |
+          for image in alpine:latest debian:11-slim ubuntu:20.04 rockylinux:8; do
+            echo "::group::$image"
+            docker run --rm -v "$PWD:/repo:ro" "$image" \
+              /repo/tools/smoke-test.sh /repo/artifacts/cf-updater-${{ matrix.binary }}
+            echo "::endgroup::"
+          done
+
+  # Windows has no binary: the program runs from source under Git Bash
+  run-source:
+    name: Run from source (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, windows-11-arm, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the program
+        shell: bash
+        run: ./tools/smoke-test.sh --online ./cloudflare-dns-updater.sh
+
   release:
     name: Create Release
-    needs: [build-linux, build-macos]
+    needs: [run-binary, run-source]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v7

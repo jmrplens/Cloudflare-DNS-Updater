@@ -37,3 +37,19 @@ jobs:
         with:
           name: junit-report
           path: junit.xml
+
+  unit-tests-other-systems:
+    name: Unit Tests (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel, windows-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run unit tests
+        shell: bash
+        run: |
+          bash --version | head -n1
+          ./tools/install-bashunit.sh
+          ./lib/bashunit --parallel tests/

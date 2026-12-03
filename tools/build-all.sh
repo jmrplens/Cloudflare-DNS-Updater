@@ -22,8 +22,8 @@ BASH_STATIC_URL="https://github.com/robxu9/bash-static/releases/download/${BASH_
 # No Windows target. There is no single-file static bash for Windows, and
 # this program needs a real one: the bundled script uses arrays,
 # BASH_SOURCE and here-strings, so BusyBox's ash cannot even parse it.
-# Shipping a Windows binary would mean bundling an MSYS2 subset, and CI has
-# no Windows runner to execute the result on, which is exactly how a
+# Shipping a Windows binary would mean bundling an MSYS2 subset, and nothing
+# ever executed the one there used to be, which is exactly how a
 # 9-byte error page shipped as bash.exe for three releases. Windows is
 # supported by running from source under Git Bash, MSYS2 or WSL; see the
 # installation docs. Do not reintroduce a Windows artifact without a
@@ -216,7 +216,10 @@ build_target() {
 		[[ "$arch" == "aarch64" ]] && apple_arch="arm64"
 		cc -O2 -arch "$apple_arch" "$DIR/launcher.c" -o "$BUILD_DIR/launcher-$label"
 	elif [[ "$arch" == "$host_arch" ]]; then
-		gcc -O2 "$DIR/launcher.c" -o "$BUILD_DIR/launcher-$label"
+		# Static, like the bash and jq it carries: a dynamic launcher needs a
+		# glibc as new as the builder's, so it did not start on Debian 11,
+		# Ubuntu 20.04 or RHEL 8, nor on Alpine, which has no glibc.
+		gcc -O2 -static "$DIR/launcher.c" -o "$BUILD_DIR/launcher-$label"
 	else
 		# Cross-compiling. Falling back to the host compiler is exactly what
 		# shipped a broken ARM binary, so a missing toolchain is an error.
