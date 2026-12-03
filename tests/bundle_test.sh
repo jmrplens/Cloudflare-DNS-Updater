@@ -181,6 +181,16 @@ function run_fetch() {
 	)
 }
 
+# Enough of an executable for fetch(): the first bytes of an ELF file, and the
+# size of one. A real program would not do, as macOS has "fat" ones that
+# fetch() has no reason to accept.
+function fake_executable() {
+	{
+		printf '\177ELF'
+		head -c 200000 /dev/zero
+	} >"$1"
+}
+
 function test_fetch_rejects_html_error_pages() {
 	local tmp out
 	tmp=$(mktemp -d)
@@ -203,7 +213,7 @@ function test_fetch_rejects_non_executable_payload() {
 function test_fetch_accepts_a_matching_executable() {
 	local tmp out digest
 	tmp=$(mktemp -d)
-	cat "$(command -v bash)" >"$tmp/fake"
+	fake_executable "$tmp/fake"
 	digest=$(sha256sum "$tmp/fake" | cut -d' ' -f1)
 	out=$(run_fetch "$tmp/dest" "$tmp/fake" "$digest")
 	local mode=""
@@ -216,7 +226,7 @@ function test_fetch_accepts_a_matching_executable() {
 function test_fetch_rejects_a_checksum_mismatch() {
 	local tmp out
 	tmp=$(mktemp -d)
-	cat "$(command -v bash)" >"$tmp/fake"
+	fake_executable "$tmp/fake"
 	# A real executable, correct size, wrong content for that digest
 	out=$(run_fetch "$tmp/dest" "$tmp/fake" \
 		"0000000000000000000000000000000000000000000000000000000000000000")
@@ -227,7 +237,7 @@ function test_fetch_rejects_a_checksum_mismatch() {
 function test_unknown_asset_without_a_recorded_digest_is_refused() {
 	local tmp out
 	tmp=$(mktemp -d)
-	cat "$(command -v bash)" >"$tmp/brand-new-tool"
+	fake_executable "$tmp/brand-new-tool"
 	out=$(run_fetch "$tmp/dest" "$tmp/brand-new-tool")
 	rm -rf "$tmp"
 	assert_contains "No SHA-256 recorded" "$out"
@@ -366,6 +376,7 @@ function launcher_arch_check() {
 	(
 		cd "$PROJECT_ROOT" || exit 1
 		eval "$(sed -n "/^verify_launcher_arch()/,/^}/p" tools/build-all.sh)"
+		# shellcheck disable=SC2329 # called by verify_launcher_arch
 		file() { echo "$described_as"; }
 		verify_launcher_arch launcher "$arch" 2>&1
 	)
@@ -389,6 +400,7 @@ function test_linux_launchers_are_static() {
 	# A dynamic one needs a glibc as new as the builder's: v1.4.0 did not
 	# start on Debian 11, Ubuntu 20.04, RHEL 8 or Alpine.
 	local compiles
+	# shellcheck disable=SC2016 # matching literal source text
 	compiles=$(grep -E '^[[:space:]]*(gcc|"\$cross") ' "$BUILDER")
 	assert_same 2 "$(printf '%s\n' "$compiles" | grep -c .)"
 	assert_same 2 "$(printf '%s\n' "$compiles" | grep -c -- ' -static ')"

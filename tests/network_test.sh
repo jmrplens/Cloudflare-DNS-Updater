@@ -210,7 +210,7 @@ header = Content-Type: application/json
 }
 
 function test_wget_startup_file_is_readable_by_its_owner_only() {
-	if [[ "$OSTYPE" == msys* ]]; then
+	if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]; then
 		bashunit::skip "Git Bash does not keep Unix file modes"
 		return
 	fi
