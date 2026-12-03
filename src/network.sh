@@ -268,7 +268,8 @@ http_send() {
 			# even with --content-on-error: say what it was, or a refused
 			# token would look like no answer at all.
 			if ((status == 6)); then
-				echo "Error: the server refused the credentials (HTTP 401). Check the token in the config file." >&2
+				[[ "$profile" == "api" ]] &&
+					echo "Error: the server refused the credentials (HTTP 401). Check the token in the config file." >&2
 				status=0
 			fi
 			exit "$status"

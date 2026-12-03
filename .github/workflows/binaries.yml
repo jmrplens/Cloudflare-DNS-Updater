@@ -155,10 +155,19 @@ jobs:
         run: |
           ./tools/smoke-test.sh --online --without "curl curl.exe" ./cloudflare-dns-updater.sh
 
+  unit-tests:
+    name: Unit tests
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/test.yml
+
   release:
     name: Create Release
-    needs: [run-binary, run-source]
+    needs: [run-binary, run-source, unit-tests]
     runs-on: ubuntu-latest
+    # One at a time, so that two runs never upload to the same release
+    concurrency:
+      group: release
+      cancel-in-progress: false
     permissions:
       contents: write
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -194,9 +194,17 @@ check "no temporary folder left behind" no_leftovers
 
 if [ "$online" = true ]; then
 	write_config "$work/online.yaml" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-	run --debug online.yaml
+	# Up to three times, so that a service that is down for a moment does not
+	# look like a program that does not work
+	for attempt in 1 2 3; do
+		run --debug online.yaml
+		if { said "Detected IPv4:" && refused; } || [ "$attempt" = 3 ]; then
+			break
+		fi
+		sleep 20
+	done
 	check "online: finds the public IPv4" said "Detected IPv4:"
-	check "online: Cloudflare refuses the made-up token" refused
+	check "online: Cloudflare answers and accepts no made-up token" refused
 	check "online: exits 1" exited 1
 fi
 

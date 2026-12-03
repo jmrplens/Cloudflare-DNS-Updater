@@ -270,7 +270,7 @@ function test_release_workflow_publishes_no_windows_binary() {
 function test_nothing_is_released_before_every_binary_has_run() {
 	local wf
 	wf=$(cat "$PROJECT_ROOT/.github/workflows/binaries.yml")
-	assert_contains 'needs: [run-binary, run-source]' "$wf"
+	assert_contains 'needs: [run-binary, run-source, unit-tests]' "$wf"
 	assert_contains 'needs: [build-linux, build-macos]' "$wf"
 	local binary
 	for binary in linux-x86_64 linux-aarch64 macos-x86_64 macos-aarch64; do

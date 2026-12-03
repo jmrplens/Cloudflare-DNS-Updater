@@ -6,6 +6,8 @@ on:
     branches: [main, feature/**]
   pull_request:
     branches: [main]
+  # The release workflow runs these before publishing anything
+  workflow_call:
 
 permissions:
   contents: read
@@ -52,4 +54,10 @@ jobs:
         run: |
           bash --version | head -n1
           ./tools/install-bashunit.sh
-          ./lib/bashunit --parallel tests/
+          # One at a time on Windows: starting a program is slow there, and
+          # side by side they starve each other
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            ./lib/bashunit tests/
+          else
+            ./lib/bashunit --parallel tests/
+          fi
