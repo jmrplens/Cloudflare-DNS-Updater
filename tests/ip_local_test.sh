@@ -85,6 +85,41 @@ function test_default_interface_detected_from_route() {
 	assert_same "eth0" "$(get_default_interface)"
 }
 
+# Without ip, route is asked, and Windows has one that answers with its help
+# shellcheck disable=SC2329 # called by get_default_interface
+function test_default_interface_does_not_print_the_help_of_route() {
+	local out
+	out=$(
+		command() {
+			[[ "$2" == "ip" ]] && return 1
+			[[ "$2" == "route" ]] && return 0
+			builtin command "$@"
+		}
+		route() {
+			echo "Manipulates network routing tables." >&2
+			return 1
+		}
+		get_default_interface 2>&1
+	)
+	assert_empty "$out"
+}
+
+function test_default_interface_from_the_route_of_macos() {
+	local out
+	out=$(
+		# shellcheck disable=SC2329 # called by get_default_interface
+		command() {
+			[[ "$2" == "ip" ]] && return 1
+			[[ "$2" == "route" ]] && return 0
+			builtin command "$@"
+		}
+		# shellcheck disable=SC2329 # called by get_default_interface
+		route() { printf '   route to: default\n    gateway: 192.0.2.1\n  interface: en0\n'; }
+		get_default_interface 2>&1
+	)
+	assert_same "en0" "$out"
+}
+
 function test_route_prefix_from_route_get_fallback() {
 	bashunit::mock ip fake_ip_healthy
 	assert_same "2a01:e0a:2c0:1230" "$(get_ipv6_route_prefix)"
