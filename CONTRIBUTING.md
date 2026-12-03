@@ -14,6 +14,7 @@ Thank you for your interest in contributing! This document provides technical de
     *   `build-all.sh`: Main build orchestrator for the Linux and macOS binaries.
     *   `bundle.sh`: Combines `src/` files into a single script.
     *   `launcher.c`: C wrapper for creating standalone binaries.
+    *   `smoke-test.sh`: Runs a binary (or the source launcher) for real and checks what it does.
 *   `cloudflare-dns-updater.sh`: A dev-friendly wrapper to run the code from source without building.
 
 ## 🛠️ Development Environment

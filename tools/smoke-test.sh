@@ -4,10 +4,12 @@
 # does. The unit tests load the functions one by one; this runs the finished
 # thing, which is the only way to notice a binary that does not start.
 #
-# Usage: tools/smoke-test.sh [--online] PROGRAM
+# Usage: tools/smoke-test.sh [--online] [--without "NAMES"] PROGRAM
 #   PROGRAM   a standalone binary, or cloudflare-dns-updater.sh
 #   --online  also make real requests: look up the public IP and send
 #             Cloudflare a made-up token, which it must refuse
+#   --without the program does not find these commands: "jq jq.exe" tries
+#             the parser it falls back to, "curl curl.exe" the next client
 #
 # POSIX sh, so that it also runs where there is no bash (Alpine, for one):
 # that is where the bash inside a binary has to prove itself.
@@ -15,12 +17,20 @@
 set -u
 
 online=false
-if [ "${1:-}" = "--online" ]; then
-	online=true
+without=""
+while [ "$#" -gt 1 ]; do
+	case "$1" in
+	--online) online=true ;;
+	--without)
+		without=$2
+		shift
+		;;
+	*) break ;;
+	esac
 	shift
-fi
+done
 if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
-	echo "Usage: $0 [--online] PROGRAM" >&2
+	echo "Usage: $0 [--online] [--without \"NAMES\"] PROGRAM" >&2
 	exit 2
 fi
 
@@ -31,9 +41,19 @@ work=$(mktemp -d) || exit 2
 trap 'rm -rf "$work"' EXIT
 failures=0
 
-# Bash reads the file named in BASH_ENV before a script, so this stands in
-# for curl inside the program, whatever its PATH is and however it starts.
-cat >"$work/fake-curl.bash" <<'FAKE'
+# Bash reads the file named in BASH_ENV before a script, so these work inside
+# the program, whatever its PATH is and however it starts. The first one hides
+# commands from it, the second one also stands in for curl.
+cat >"$work/hide.bash" <<'HIDE'
+command() {
+	if [[ "$1" == "-v" && " $SMOKE_WITHOUT " == *" $2 "* ]]; then
+		declare -F "$2" >/dev/null || return 1
+	fi
+	builtin command "$@"
+}
+HIDE
+cp "$work/hide.bash" "$work/fake-curl.bash"
+cat >>"$work/fake-curl.bash" <<'FAKE'
 curl() {
 	local url body="" config
 	while (($#)); do
@@ -84,7 +104,12 @@ CONFIG
 run() {
 	rm -f "$work/batch"
 	status=0
-	(cd "$work" && "$program" "$@") >"$work/out" 2>&1 || status=$?
+	(
+		cd "$work" || exit 2
+		BASH_ENV=${BASH_ENV:-$work/hide.bash} SMOKE_WITHOUT=$without
+		export BASH_ENV SMOKE_WITHOUT
+		"$program" "$@"
+	) >"$work/out" 2>&1 || status=$?
 }
 
 # run_fake IP ACCEPT ARGS...: the same, with the fake curl answering
@@ -116,13 +141,15 @@ said() { grep -Fq -- "$1" "$work/out"; }
 not_said() { ! said "$1"; }
 sent() { [ -f "$work/batch" ] && grep -Fq -- "$1" "$work/batch"; }
 sent_nothing() { [ ! -f "$work/batch" ]; }
+# GNU Wget drops the body of a 401, so there the program says it instead
+refused() { said '"success":false' || said "refused the credentials (HTTP 401)"; }
 no_leftovers() {
 	for left in /tmp/cf-updater-*; do
 		[ ! -d "$left" ] || return 1
 	done
 }
 
-echo "Smoke test of $program on $(uname -sm)"
+echo "Smoke test of $program on $(uname -sm)${without:+, without $without}"
 write_config "$work/smoke.yaml" smoke-token
 
 run --help
@@ -134,7 +161,10 @@ check "records up to date: exits 0" exited 0
 check "records up to date: says so" said "No changes needed"
 check "records up to date: sends no update" sent_nothing
 check "both records were read" said "Parsed 2 records"
-check "a JSON parser was found" not_said "jq not found"
+case " $without " in
+*" jq "*) check "without jq: falls back to sed" said "jq not found" ;;
+*) check "a JSON parser was found" not_said "jq not found" ;;
+esac
 
 run_fake 192.0.2.99 true smoke.yaml
 check "IP changed: exits 0" exited 0
@@ -166,7 +196,7 @@ if [ "$online" = true ]; then
 	write_config "$work/online.yaml" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 	run --debug online.yaml
 	check "online: finds the public IPv4" said "Detected IPv4:"
-	check "online: Cloudflare refuses the made-up token" said '"success":false'
+	check "online: Cloudflare refuses the made-up token" refused
 	check "online: exits 1" exited 1
 fi
 

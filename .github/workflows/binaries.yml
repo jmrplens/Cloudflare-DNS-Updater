@@ -122,19 +122,38 @@ jobs:
             echo "::endgroup::"
           done
 
-  # Windows has no binary: the program runs from source under Git Bash
+  # Windows has no binary: the program runs from source under Git Bash.
+  # Each run below also hides something, to try what takes its place.
   run-source:
     name: Run from source (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest, windows-11-arm, macos-latest]
+        runner: [windows-latest, windows-11-arm, macos-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
       - name: Run the program
         shell: bash
         run: ./tools/smoke-test.sh --online ./cloudflare-dns-updater.sh
+      - name: Run it without jq
+        shell: bash
+        run: ./tools/smoke-test.sh --without "jq jq.exe" ./cloudflare-dns-updater.sh
+      - name: Run it with PowerShell 7 as the HTTP client
+        shell: bash
+        run: |
+          ./tools/smoke-test.sh --online --without "curl curl.exe wget wget2" \
+            ./cloudflare-dns-updater.sh
+      - name: Run it with Windows PowerShell as the HTTP client
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          ./tools/smoke-test.sh --online --without "curl curl.exe wget wget2 pwsh pwsh.exe" \
+            ./cloudflare-dns-updater.sh
+      - name: Run it with GNU Wget as the HTTP client
+        if: runner.os == 'Linux'
+        run: |
+          ./tools/smoke-test.sh --online --without "curl curl.exe" ./cloudflare-dns-updater.sh
 
   release:
     name: Create Release

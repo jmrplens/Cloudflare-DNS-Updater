@@ -21,15 +21,18 @@ function tear_down() {
 # --- stub clients ---
 #
 # Each stub client is an executable in a directory of its own, and the code
-# under test runs with that directory as its whole PATH, beside links to the
-# few tools http_send needs: a client the test did not make is not there to
-# find. A stub writes its arguments, one per line, to NAME.args beside
+# under test runs with that directory as its whole PATH, beside stand-ins for
+# the few tools http_send needs: a client the test did not make is not there
+# to find. A stub writes its arguments, one per line, to NAME.args beside
 # itself, and answers with the script it was given.
 
 function link_tools() {
 	local tool
 	for tool in "$@"; do
-		ln -s "$(command -v "$tool")" "$STUBS/$tool"
+		# A script, not a link: Git Bash makes copies instead of links, and a
+		# program copied out of its folder loses its libraries
+		printf '#!%s\nexec %q "$@"\n' "$BASH" "$(command -v "$tool")" >"$STUBS/$tool"
+		chmod +x "$STUBS/$tool"
 	done
 }
 
@@ -207,6 +210,10 @@ header = Content-Type: application/json
 }
 
 function test_wget_startup_file_is_readable_by_its_owner_only() {
+	if [[ "$OSTYPE" == msys* ]]; then
+		bashunit::skip "Git Bash does not keep Unix file modes"
+		return
+	fi
 	link_tools stat
 	make_wget_stub wget "$GNU_WGET_LINE" ''
 	with_stubs http_request "GET" "https://api.example.com/records" "" \
@@ -228,6 +235,18 @@ exit 8'
 	status=$?
 	assert_same 0 "$status"
 	assert_same '{"success":false,"errors":[{"code":10000}]}' "$out"
+	assert_file_not_exists "$(stub_wgetrc_path wget)"
+}
+
+function test_wget_says_that_the_credentials_were_refused() {
+	# On a 401 GNU Wget exits 6 and drops the body whatever its options, so
+	# a refused API token used to leave no explanation at all
+	make_wget_stub wget "$GNU_WGET_LINE" 'exit 6'
+	local out status
+	out=$(with_stubs http_request "GET" "https://api.example.com/records" "" "Authorization: Bearer bad" 2>&1)
+	status=$?
+	assert_same 0 "$status"
+	assert_contains "refused the credentials (HTTP 401)" "$out"
 	assert_file_not_exists "$(stub_wgetrc_path wget)"
 }
 
