@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      # The site states the current version, and a release changes nothing in docs/
+      - "VERSION"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
