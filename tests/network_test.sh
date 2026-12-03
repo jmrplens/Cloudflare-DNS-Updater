@@ -247,6 +247,11 @@ function test_wget_says_that_the_credentials_were_refused() {
 	status=$?
 	assert_same 0 "$status"
 	assert_contains "refused the credentials (HTTP 401)" "$out"
+	# An IP lookup sends no token, so there it is a failure like any other
+	out=$(with_stubs http_get "https://icanhazip.com" 4 2>&1)
+	status=$?
+	assert_same 6 "$status"
+	assert_empty "$out"
 	assert_file_not_exists "$(stub_wgetrc_path wget)"
 }
 

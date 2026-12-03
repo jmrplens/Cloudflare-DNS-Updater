@@ -267,9 +267,8 @@ http_send() {
 			# 6 is a 401, the one error status whose body GNU Wget drops
 			# even with --content-on-error: say what it was, or a refused
 			# token would look like no answer at all.
-			if ((status == 6)); then
-				[[ "$profile" == "api" ]] &&
-					echo "Error: the server refused the credentials (HTTP 401). Check the token in the config file." >&2
+			if ((status == 6)) && [[ "$profile" == "api" ]]; then
+				echo "Error: the server refused the credentials (HTTP 401). Check the token in the config file." >&2
 				status=0
 			fi
 			exit "$status"

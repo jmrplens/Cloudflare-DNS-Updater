@@ -92,6 +92,8 @@ jobs:
     name: Run ${{ matrix.binary }} (${{ matrix.runner }})
     needs: [build-linux, build-macos]
     runs-on: ${{ matrix.runner }}
+    env:
+      BINARY: ${{ matrix.binary }}
     strategy:
       fail-fast: false
       matrix:
@@ -102,25 +104,32 @@ jobs:
           - {binary: macos-aarch64, runner: macos-latest}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.binary }}
           path: artifacts
       - name: Run the binary
         run: |
-          chmod +x artifacts/cf-updater-${{ matrix.binary }}
-          ./tools/smoke-test.sh --online artifacts/cf-updater-${{ matrix.binary }}
+          chmod +x "artifacts/cf-updater-$BINARY"
+          ./tools/smoke-test.sh --online "artifacts/cf-updater-$BINARY"
       # No bash and no jq here, and an old glibc or none at all: only what
       # the binary carries can make it work.
       - name: Run it on old and minimal Linux systems
         if: runner.os == 'Linux'
         run: |
+          failed=""
           for image in alpine:latest debian:11-slim ubuntu:20.04 rockylinux:8; do
             echo "::group::$image"
             docker run --rm -v "$PWD:/repo:ro" "$image" \
-              /repo/tools/smoke-test.sh /repo/artifacts/cf-updater-${{ matrix.binary }}
+              /repo/tools/smoke-test.sh "/repo/artifacts/cf-updater-$BINARY" || failed+=" $image"
             echo "::endgroup::"
           done
+          if [[ -n "$failed" ]]; then
+            echo "::error::$BINARY does not work on:$failed"
+            exit 1
+          fi
 
   # Windows has no binary: the program runs from source under Git Bash.
   # Each run below also hides something, to try what takes its place.
@@ -133,6 +142,8 @@ jobs:
         runner: [windows-latest, windows-11-arm, macos-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Run the program
         shell: bash
         run: ./tools/smoke-test.sh --online ./cloudflare-dns-updater.sh
