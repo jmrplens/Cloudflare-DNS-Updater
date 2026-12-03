@@ -16,7 +16,7 @@ Pre-compiled binaries are available for Linux and macOS. They bundle Bash and jq
    chmod +x cf-updater-linux-x86_64
    ```
 
-   macOS may refuse to open a binary downloaded with a browser, because it is not signed with an Apple developer account. Remove the mark the browser left on it, and it runs:
+   macOS may refuse to open a binary downloaded with a browser, because it is not signed with an Apple developer account. Remove the mark the browser left on it, and it runs (use the name of the file you downloaded):
 
    ```bash
    xattr -d com.apple.quarantine cf-updater-macos-aarch64

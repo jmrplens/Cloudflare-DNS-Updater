@@ -16,7 +16,7 @@ Hay binarios precompilados para Linux y macOS. Incluyen Bash y jq, las dos depen
    chmod +x cf-updater-linux-x86_64
    ```
 
-   macOS puede negarse a abrir un binario descargado con el navegador, porque no está firmado con una cuenta de desarrollador de Apple. Quítale la marca que le puso el navegador y funcionará:
+   macOS puede negarse a abrir un binario descargado con el navegador, porque no está firmado con una cuenta de desarrollador de Apple. Quítale la marca que le puso el navegador y funcionará (usa el nombre del fichero que hayas descargado):
 
    ```bash
    xattr -d com.apple.quarantine cf-updater-macos-aarch64
