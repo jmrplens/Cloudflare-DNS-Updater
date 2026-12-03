@@ -1,5 +1,7 @@
-# Config
-cloudflare-dns.yaml
+# Config (holds the API token: never commit any variant or backup of it)
+cloudflare-dns*.yaml*
+cloudflare-dns*.yml*
+.cloudflare-dns*
 
 # Local secrets (IndexNow key, Wikidata bot credentials)
 .env
@@ -19,3 +21,4 @@ dist/
 lib/
 junit.xml
 coverage/
+.bashunit/
