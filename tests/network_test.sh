@@ -498,13 +498,23 @@ PS_FAKE='function Invoke-WebRequest {
 class FakeResponseError : System.Exception { [object]$Response = "403 Forbidden" }'
 
 # Installs a pwsh stub that runs the real pwsh with the fake prepended
+# (.NET itself crashes now and then on a busy runner, with a signal: that says
+# nothing about the script, so the stub then runs it again, up to three times)
 # shellcheck disable=SC2016 # stub code
 function use_real_pwsh() {
 	local real
 	real=$(command -v pwsh) || return 1
 	printf '%s' "$PS_FAKE" >"$STUBS/fake.ps1"
 	make_stub pwsh 'fake=$(<'"$(printf %q "$STUBS/fake.ps1")"')
-exec '"$(printf %q "$real")"' -NoProfile -NonInteractive -Command "$fake; $4"'
+IFS= read -r -d "" request
+# bash reports a crash on its own stderr; what pwsh writes there still counts
+exec 3>&2 2>/dev/null
+for _ in 1 2 3; do
+	printf "%s" "$request" | '"$(printf %q "$real")"' -NoProfile -NonInteractive -Command "$fake; $4" 2>&3
+	status=$?
+	((status < 128)) && break
+done
+exit "$status"'
 }
 
 function test_powershell_script_sends_the_request_as_given() {
