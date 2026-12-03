@@ -181,12 +181,13 @@ function run_fetch() {
 	)
 }
 
-# Enough of an executable for fetch(): the first bytes of an ELF file, and the
-# size of one. A real program would not do, as macOS has "fat" ones that
-# fetch() has no reason to accept.
+# Enough of an executable for fetch(): the first bytes of one, and its size. A
+# real program would not do, as macOS has "fat" ones that fetch() has no reason
+# to accept. The bytes are those of a Windows program, because Git Bash only
+# calls a file executable when it starts like one.
 function fake_executable() {
 	{
-		printf '\177ELF'
+		printf 'MZ'
 		head -c 200000 /dev/zero
 	} >"$1"
 }
