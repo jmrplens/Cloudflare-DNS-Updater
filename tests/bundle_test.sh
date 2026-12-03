@@ -116,6 +116,8 @@ function _assert_lock_follows_the_file() {
 	abs_b=$("$lock_for" "$base/b/cfg.yaml")
 	# The kernel follows the link before "..", so this is b/cfg.yaml
 	link_b=$("$lock_for" "$base/a/link/../cfg.yaml")
+	# Git Bash makes a copy instead of a link, unless told otherwise
+	[[ -L "$base/a/link" ]] || link_b="$abs_b"
 	rm -rf "$base"
 	assert_not_empty "$abs_a"
 	# Same name in two directories: two files, two locks
@@ -165,16 +167,29 @@ function test_downloads_use_failing_curl() {
 # belong to real upstream assets, which a fixture cannot reproduce.
 function run_fetch() {
 	local dest="$1" src="$2" digest="${3:-}"
+	# Git Bash's curl is a Windows program: it needs file:///C:/...
+	command -v cygpath >/dev/null 2>&1 && src="/$(cygpath -m "$src")"
 	(
 		cd "$PROJECT_ROOT" || exit 1
 		bash -c '
-			source <(sed -n "/^expected_sha256()/,/^}/p;/^sha256_of()/,/^}/p;/^fetch()/,/^}/p" tools/build-all.sh)
+			eval "$(sed -n "/^expected_sha256()/,/^}/p;/^sha256_of()/,/^}/p;/^fetch()/,/^}/p" tools/build-all.sh)"
 			if [[ -n "'"$digest"'" ]]; then
 				expected_sha256() { echo "'"$digest"'"; }
 			fi
 			fetch "'"$dest"'" "file://'"$src"'"
 		' 2>&1
 	)
+}
+
+# Enough of an executable for fetch(): the first bytes of one, and its size. A
+# real program would not do, as macOS has "fat" ones that fetch() has no reason
+# to accept. The bytes are those of a Windows program, because Git Bash only
+# calls a file executable when it starts like one.
+function fake_executable() {
+	{
+		printf 'MZ'
+		head -c 200000 /dev/zero
+	} >"$1"
 }
 
 function test_fetch_rejects_html_error_pages() {
@@ -199,7 +214,7 @@ function test_fetch_rejects_non_executable_payload() {
 function test_fetch_accepts_a_matching_executable() {
 	local tmp out digest
 	tmp=$(mktemp -d)
-	cp "$(command -v bash)" "$tmp/fake"
+	fake_executable "$tmp/fake"
 	digest=$(sha256sum "$tmp/fake" | cut -d' ' -f1)
 	out=$(run_fetch "$tmp/dest" "$tmp/fake" "$digest")
 	local mode=""
@@ -212,7 +227,7 @@ function test_fetch_accepts_a_matching_executable() {
 function test_fetch_rejects_a_checksum_mismatch() {
 	local tmp out
 	tmp=$(mktemp -d)
-	cp "$(command -v bash)" "$tmp/fake"
+	fake_executable "$tmp/fake"
 	# A real executable, correct size, wrong content for that digest
 	out=$(run_fetch "$tmp/dest" "$tmp/fake" \
 		"0000000000000000000000000000000000000000000000000000000000000000")
@@ -223,7 +238,7 @@ function test_fetch_rejects_a_checksum_mismatch() {
 function test_unknown_asset_without_a_recorded_digest_is_refused() {
 	local tmp out
 	tmp=$(mktemp -d)
-	cp "$(command -v bash)" "$tmp/brand-new-tool"
+	fake_executable "$tmp/brand-new-tool"
 	out=$(run_fetch "$tmp/dest" "$tmp/brand-new-tool")
 	rm -rf "$tmp"
 	assert_contains "No SHA-256 recorded" "$out"
@@ -242,11 +257,25 @@ function test_no_windows_build_target() {
 	assert_not_contains 'jq-windows' "$(cat "$BUILDER")"
 }
 
-function test_release_workflow_publishes_no_exe() {
+function test_release_workflow_publishes_no_windows_binary() {
+	# The workflow does run the program from source on Windows
 	local wf
 	wf=$(cat "$PROJECT_ROOT/.github/workflows/binaries.yml")
-	assert_not_contains 'windows' "$wf"
-	assert_not_contains '.exe' "$wf"
+	assert_not_contains 'build-all.sh windows' "$wf"
+	assert_not_contains 'cf-updater-windows' "$wf"
+	assert_not_contains 'name: windows' "$wf"
+	assert_not_contains '.exe' "$(sed -n '/^  build-linux:/,/^  run-source:/p;/^  release:/,$p' <<<"$wf")"
+}
+
+function test_nothing_is_released_before_every_binary_has_run() {
+	local wf
+	wf=$(cat "$PROJECT_ROOT/.github/workflows/binaries.yml")
+	assert_contains 'needs: [run-binary, run-source, unit-tests]' "$wf"
+	assert_contains 'needs: [build-linux, build-macos]' "$wf"
+	local binary
+	for binary in linux-x86_64 linux-aarch64 macos-x86_64 macos-aarch64; do
+		assert_contains "binary: $binary, runner:" "$wf"
+	done
 }
 
 function test_monolith_still_carries_windows_runtime_fallbacks() {
@@ -339,22 +368,43 @@ function test_launcher_is_built_for_the_target_not_the_builder() {
 	assert_contains '-arch "$apple_arch"' "$(cat "$BUILDER")"
 }
 
-function test_verify_launcher_arch_rejects_a_mismatch() {
-	local out
-	out=$(cd "$PROJECT_ROOT" && bash -c '
-		source <(sed -n "/^verify_launcher_arch()/,/^}/p" tools/build-all.sh)
-		verify_launcher_arch "$(command -v bash)" "aarch64"
-	' 2>&1)
-	assert_contains "wrong architecture" "$out"
+# Checks a launcher that file(1) describes this way against the target ARCH.
+# The description is given, not taken from a real program: which programs a
+# host has, and for which architectures, is different on every system.
+# Usage: launcher_arch_check DESCRIPTION ARCH
+function launcher_arch_check() {
+	local described_as="$1" arch="$2"
+	(
+		cd "$PROJECT_ROOT" || exit 1
+		eval "$(sed -n "/^verify_launcher_arch()/,/^}/p" tools/build-all.sh)"
+		# shellcheck disable=SC2329 # called by verify_launcher_arch
+		file() { echo "$described_as"; }
+		verify_launcher_arch launcher "$arch" 2>&1
+	)
 }
 
-function test_verify_launcher_arch_accepts_the_host_arch() {
-	local out
-	out=$(cd "$PROJECT_ROOT" && bash -c '
-		source <(sed -n "/^verify_launcher_arch()/,/^}/p" tools/build-all.sh)
-		verify_launcher_arch "$(command -v bash)" "$(uname -m)"
-	' 2>&1)
-	assert_empty "$out"
+function test_verify_launcher_arch_rejects_a_mismatch() {
+	assert_contains "wrong architecture" \
+		"$(launcher_arch_check 'ELF 64-bit LSB executable, x86-64, statically linked' aarch64)"
+	assert_contains "wrong architecture" \
+		"$(launcher_arch_check 'ELF 64-bit LSB executable, ARM aarch64, statically linked' x86_64)"
+}
+
+function test_verify_launcher_arch_accepts_the_target_arch() {
+	assert_empty "$(launcher_arch_check 'ELF 64-bit LSB executable, x86-64, statically linked' x86_64)"
+	assert_empty "$(launcher_arch_check 'ELF 64-bit LSB executable, ARM aarch64, statically linked' aarch64)"
+	assert_empty "$(launcher_arch_check 'Mach-O 64-bit executable x86_64' x86_64)"
+	assert_empty "$(launcher_arch_check 'Mach-O 64-bit executable arm64' aarch64)"
+}
+
+function test_linux_launchers_are_static() {
+	# A dynamic one needs a glibc as new as the builder's: v1.4.0 did not
+	# start on Debian 11, Ubuntu 20.04, RHEL 8 or Alpine.
+	local compiles
+	# shellcheck disable=SC2016 # matching literal source text
+	compiles=$(grep -E '^[[:space:]]*(gcc|"\$cross") ' "$BUILDER")
+	assert_same 2 "$(printf '%s\n' "$compiles" | grep -c .)"
+	assert_same 2 "$(printf '%s\n' "$compiles" | grep -c -- ' -static ')"
 }
 
 function test_workflow_cross_compiles_and_checks_the_arm_target() {
@@ -494,9 +544,14 @@ function test_monolith_refuses_without_an_http_client() {
 	sandbox=$(mktemp -d)
 	cfg=$(own_config)
 	for tool in bash dirname cksum cut cat mkdir touch date rm flock ps tr sed grep awk head tail wc stat basename; do
-		command -v "$tool" >/dev/null 2>&1 && ln -s "$(command -v "$tool")" "$sandbox/$tool"
+		command -v "$tool" >/dev/null 2>&1 && {
+			# A script, not a link: Git Bash makes copies instead of links,
+			# and a program copied out of its folder loses its libraries
+			printf '#!%s\nexec %q "$@"\n' "$BASH" "$(command -v "$tool")" >"$sandbox/$tool"
+			chmod +x "$sandbox/$tool"
+		}
 	done
-	out=$(PATH="$sandbox" "$sandbox/bash" "$MONOLITH" "$cfg" 2>&1)
+	out=$(PATH="$sandbox" "$BASH" "$MONOLITH" "$cfg" 2>&1)
 	status=$?
 	rm -rf "$sandbox" "$cfg"
 	assert_same 1 "$status"

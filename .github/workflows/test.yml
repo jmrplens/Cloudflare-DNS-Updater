@@ -6,6 +6,8 @@ on:
     branches: [main, feature/**]
   pull_request:
     branches: [main]
+  # The release workflow runs these before publishing anything
+  workflow_call:
 
 permissions:
   contents: read
@@ -37,3 +39,27 @@ jobs:
         with:
           name: junit-report
           path: junit.xml
+
+  unit-tests-other-systems:
+    name: Unit Tests (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel, windows-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run unit tests
+        shell: bash
+        run: |
+          bash --version | head -n1
+          ./tools/install-bashunit.sh
+          # One at a time on Windows: starting a program is slow there, and
+          # side by side they starve each other
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            ./lib/bashunit tests/
+          else
+            ./lib/bashunit --parallel tests/
+          fi

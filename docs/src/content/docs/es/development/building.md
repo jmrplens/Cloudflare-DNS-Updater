@@ -41,7 +41,13 @@ Todos los módulos de `src/` fusionados en un único script autocontenido:
 ./tools/build-all.sh macos aarch64
 ```
 
-Requiere GCC en Linux, y además `aarch64-linux-gnu-gcc` para compilar el binario aarch64 en un host x86_64. En macOS requiere `cc`, de las Xcode Command Line Tools. Los artefactos quedan en `dist/`.
+Requiere GCC en Linux, y además `aarch64-linux-gnu-gcc` para compilar el binario aarch64 en un host x86_64. En macOS requiere `cc`, de las Xcode Command Line Tools. Los lanzadores de Linux se enlazan en estático, así que arrancan en sistemas antiguos y en Alpine. Los artefactos quedan en `dist/`.
+
+Para comprobar que un binario funciona, pásalo por la prueba de humo. Responde ella misma en lugar de Cloudflare, así que no necesita cuenta ni cambia nada:
+
+```bash
+./tools/smoke-test.sh dist/cf-updater-linux-x86_64
+```
 
 Una descarga que falle, llegue truncada, no sea un ejecutable o no coincida con su digest registrado aborta la compilación. Actualizar una herramienta empaquetada implica cambiar tanto la versión fijada como su SHA-256 en `expected_sha256()`.
 
@@ -52,4 +58,4 @@ Las releases se controlan con el fichero `VERSION` de la raíz del repositorio:
 1. Sube la versión en **ambos** sitios: el fichero `VERSION` y la constante `VERSION` de `src/main.sh` (un test unitario falla si difieren).
 2. Mergea a `main`.
 
-El workflow **Build & Release Binaries** (que solo se dispara con cambios en `VERSION`) compila los cuatro binarios (Linux y macOS, cada uno para x86_64 y aarch64), crea el tag `vX.Y.Z` y publica la release de GitHub con notas autogeneradas. Ejecutar el workflow manualmente (`workflow_dispatch`) compila los binarios sin publicar nada.
+El workflow **Build & Release Binaries** compila los cuatro binarios (Linux y macOS, cada uno para x86_64 y aarch64), ejecuta cada uno en su propio sistema con `tools/smoke-test.sh` y ejecuta el programa desde el código fuente en Windows, macOS y Linux. Solo si todo eso pasa crea el tag `vX.Y.Z` y publica la release de GitHub con notas autogeneradas. Los pull requests que tocan el programa o las herramientas de compilación hacen todo menos la release, igual que ejecutar el workflow manualmente (`workflow_dispatch`).

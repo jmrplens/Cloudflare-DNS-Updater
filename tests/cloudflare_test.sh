@@ -123,7 +123,10 @@ function test_parse_records_sed_fallback_extracts_records() {
 	shim=$(mktemp -d)
 	local tool
 	for tool in sed grep cut tr date head cat mkdir dirname touch wc; do
-		ln -s "$(command -v "$tool")" "$shim/$tool"
+		# A script, not a link: Git Bash makes copies instead of links, and a
+		# program copied out of its folder loses its libraries
+		printf '#!%s\nexec %q "$@"\n' "$BASH" "$(command -v "$tool")" >"$shim/$tool"
+		chmod +x "$shim/$tool"
 	done
 
 	# shellcheck disable=SC2016 # single-quoted on purpose; values injected via quote-breaks

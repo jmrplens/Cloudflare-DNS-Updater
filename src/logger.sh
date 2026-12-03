@@ -51,7 +51,7 @@ logger_init() {
 # becomes .old, and one that had just been rotated goes back.
 _rotate_log() {
 	local max_size="$1"
-	local claimed size
+	local claimed size lines
 
 	claimed=$(mktemp "${LOG_FILE}.XXXXXX" 2>/dev/null) || return 0
 	if ! mv "$LOG_FILE" "$claimed" 2>/dev/null; then
@@ -65,7 +65,13 @@ _rotate_log() {
 		echo "[$(date '+%Y-%m-%d %H:%M:%S')] Log rotated." >>"$LOG_FILE"
 		mv "$claimed" "${LOG_FILE}.old"
 	else
-		cat "$claimed" >>"$LOG_FILE" && rm -f "$claimed"
+		# Read first, then write in one go: another run can claim the log
+		# between opening it and writing to it, and drop what comes after.
+		lines=$(cat "$claimed") || return 0
+		if [[ -n "$lines" ]]; then
+			printf '%s\n' "$lines" >>"$LOG_FILE" || return 0
+		fi
+		rm -f "$claimed"
 	fi
 }
 

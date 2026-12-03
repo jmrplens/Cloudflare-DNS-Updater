@@ -165,6 +165,25 @@ function test_concurrent_rotation_keeps_the_old_log() {
 	rm -rf "$log_dir"
 }
 
+# A run that took a just rotated log by mistake puts its lines back, and
+# another run can claim the log at that very moment: here, while cat runs.
+function test_lines_put_back_survive_another_run_claiming_the_log() {
+	local log_dir
+	log_dir=$(mktemp -d)
+	LOG_FILE="$log_dir/updater.log"
+	echo "a line to keep" >"$LOG_FILE"
+	# shellcheck disable=SC2329 # called by _rotate_log
+	cat() {
+		[[ -e "$LOG_FILE" ]] && command mv "$LOG_FILE" "$log_dir/claimed-by-other"
+		command cat "$@"
+	}
+	_rotate_log 1048576
+	unset -f cat
+	assert_same "a line to keep" "$(cat "$LOG_FILE" 2>/dev/null)"
+	assert_same "updater.log" "$(cd "$log_dir" && echo *)"
+	rm -rf "$log_dir"
+}
+
 # While another run rotates the log, its path is missing for an instant.
 function test_log_line_survives_while_the_file_is_being_rotated() {
 	local log_dir
